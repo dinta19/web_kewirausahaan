@@ -44,11 +44,9 @@ const CONFIG = {
     tiktokHandle: "@minangkabau.united"                    // <-- [GANTI] Username TikTok
   },
 
-  // 6. OPSIONAL: FOTO ASLI CARABINER (JIKA SUDAH TERSEDIA)
-  // Saat ini memakai ilustrasi studio "assets/images/carabiner-placeholder.svg" karena foto carabiner menyusul.
-  // Jika foto carabiner asli sudah ada, simpan ke "assets/images/carabiner.png" lalu ubah baris di bawah menjadi true:
-  useRealCarabinerPhoto: false,
-  carabinerPhotoPath: "assets/images/carabiner.png"
+  // 6. FOTO PRODUK ASLI CARABINER
+  useRealCarabinerPhoto: true,
+  carabinerPhotoPath: "assets/images/carabiner-white.jpg"
 };
 
 /* ============================================================================
