@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * MAIN.JS — Landing Page Lanyard + Carabiner SI Telkom University Jakarta
+ * MAIN.JS — Landing Page Lanyard + Carabiner Telkom University Jakarta
  * Tim / Brand : Kelompok 5 "Minangkabau United"
  * Sistem UI   : design-taste-frontend (tasteskill 2.5)
  * ============================================================================
@@ -16,17 +16,17 @@ const CONFIG = {
   // Gunakan format kode negara 62 tanpa tanda "+" atau spasi (contoh: "6281234567890")
   whatsappNumber: "6281228747771", // <-- [GANTI] Nomor WhatsApp Admin untuk link wa.me
   whatsappDisplay: "0812-2874-7771 (Admin Clipsi)", // <-- [GANTI] Tampilan nomor WA di footer
-  defaultWaMessage: "Halo Admin, saya mau Pre-Order Lanyard + Carabiner SI dong",
+  defaultWaMessage: "Halo Admin, saya mau Pre-Order Lanyard + Carabiner Telkom University dong",
 
   // 2. LINK FORM PRE-ORDER (GOOGLE FORM / LINKTREE)
   googleFormUrl: "https://forms.gle/ISI_LINK_GOOGLE_FORM_PO", // <-- [GANTI] Link Google Form Pre-Order
 
   // 3. HARGA PAKET PRODUK (PLACEHOLDER — GANTI SESUAI HARGA RESMI TIM)
   prices: {
-    bundling: "Rp 25.000",       // <-- [GANTI] Harga Paket Bundling (Lanyard + Carabiner)
-    bundlingStrike: "Rp 30.000", // <-- [GANTI] Harga normal jika beli terpisah
+    bundling: "Rp 30.000",       // <-- [GANTI] Harga Paket Bundling (Lanyard + Carabiner)
+    bundlingStrike: "Rp 35.000", // <-- [GANTI] Harga normal jika beli terpisah
     lanyardOnly: "Rp 20.000",    // <-- [GANTI] Harga Lanyard Saja
-    carabinerOnly: "Rp 10.000"   // <-- [GANTI] Harga Carabiner Saja
+    carabinerOnly: "Rp 15.000"   // <-- [GANTI] Harga Carabiner Saja
   },
 
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
@@ -38,10 +38,10 @@ const CONFIG = {
 
   // 5. AKUN SOSIAL MEDIA RESMI TIM
   social: {
-    instagramUrl: "https://instagram.com/ISI_USERNAME_IG", // <-- [GANTI] URL Instagram
-    instagramHandle: "@minangkabau.united",                // <-- [GANTI] Username Instagram
-    tiktokUrl: "https://tiktok.com/@ISI_USERNAME_TIKTOK",  // <-- [GANTI] URL TikTok
-    tiktokHandle: "@minangkabau.united"                    // <-- [GANTI] Username TikTok
+    instagramUrl: "https://www.instagram.com/clipsi.studio/", // <-- [GANTI] URL Instagram
+    instagramHandle: "@clipsi.studio",                        // <-- [GANTI] Username Instagram
+    tiktokUrl: "https://tiktok.com/@ISI_USERNAME_TIKTOK",     // <-- [GANTI] URL TikTok
+    tiktokHandle: "@clipsi.studio"                            // <-- [GANTI] Username TikTok
   },
 
   // 6. FOTO PRODUK ASLI CARABINER
@@ -57,6 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
   applySiteConfig();
   initNavbarActiveState();
   initDesignFilterTabs();
+  initFaqAccordion();
   initTasteskillMotionFallbacks();
   initImageFallbacks();
   updateFooterYear();
@@ -121,7 +122,7 @@ function applySiteConfig() {
   if (CONFIG.useRealCarabinerPhoto && CONFIG.carabinerPhotoPath) {
     document.querySelectorAll(".js-carabiner-img").forEach((img) => {
       img.setAttribute("src", CONFIG.carabinerPhotoPath);
-      img.setAttribute("alt", "Foto Carabiner Serbaguna SI Telkom University Jakarta");
+      img.setAttribute("alt", "Foto Carabiner Serbaguna Telkom University Jakarta");
     });
   }
 }
@@ -130,11 +131,15 @@ function applySiteConfig() {
  * 1b. Indikator Garis Bawah Otomatis pada Navbar Saat Masuk ke Section (Scroll-Spy)
  */
 function initNavbarActiveState() {
+  const navbar = document.getElementById("navbar");
+  const navLogo = navbar?.querySelector(".nav__logo");
   const navLinks = Array.from(document.querySelectorAll(".nav__links > .nav__item > .nav__link"));
   if (!navLinks.length) return;
 
+  let expandedAtScrollY = null;
+
   const sectionToNavHref = {
-    hero: null,
+    hero: "#paket",
     masalah: "#masalah",
     keunggulan: "#keunggulan",
     desain: "#desain",
@@ -161,8 +166,70 @@ function initNavbarActiveState() {
     });
   };
 
+  const setPillExpanded = (expanded) => {
+    if (!navbar) return;
+    navbar.classList.toggle("is-pill-expanded", expanded);
+    if (navLogo) {
+      navLogo.setAttribute("aria-expanded", String(expanded));
+    }
+    expandedAtScrollY = expanded ? window.scrollY : null;
+  };
+
+  // Klik ikon/logo Clipsi saat di-scroll akan membuka/menutup pilihan menu Floating Pill
+  if (navLogo && navbar) {
+    navLogo.addEventListener("click", (event) => {
+      if (window.innerWidth >= 768 && navbar.classList.contains("is-scrolled")) {
+        event.preventDefault();
+        const nextExpanded = !navbar.classList.contains("is-pill-expanded");
+        setPillExpanded(nextExpanded);
+      }
+    });
+  }
+
+  // Klik di luar navbar saat posisi terbuka di tengah halaman akan menutup kembali pill
+  document.addEventListener("pointerdown", (event) => {
+    if (
+      navbar &&
+      navbar.classList.contains("is-scrolled") &&
+      navbar.classList.contains("is-pill-expanded") &&
+      !navbar.contains(event.target)
+    ) {
+      setPillExpanded(false);
+    }
+  });
+
+  navLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      const href = link.getAttribute("href");
+      if (href) setActiveHref(href);
+      if (navbar?.classList.contains("is-scrolled")) {
+        setPillExpanded(false);
+      }
+    });
+  });
+
   const updateOnScroll = () => {
-    const navHeight = document.getElementById("navbar")?.offsetHeight || 72;
+    const isMobileBottomBar = window.innerWidth <= 767;
+    const isScrolled = window.scrollY > 36;
+    if (navbar) {
+      navbar.classList.toggle("is-scrolled", isScrolled);
+      if (!isScrolled || isMobileBottomBar) {
+        setPillExpanded(false);
+        navLogo?.removeAttribute("title");
+      } else {
+        navLogo?.setAttribute("title", "Klik untuk menampilkan/menyembunyikan menu");
+        // Tutup kembali jika pengguna lanjut scroll jauh setelah membuka menu
+        if (
+          navbar.classList.contains("is-pill-expanded") &&
+          expandedAtScrollY !== null &&
+          Math.abs(window.scrollY - expandedAtScrollY) > 90
+        ) {
+          setPillExpanded(false);
+        }
+      }
+    }
+
+    const navHeight = isMobileBottomBar ? 60 : navbar?.offsetHeight || 72;
     const probeLine = window.scrollY + navHeight + Math.min(180, window.innerHeight * 0.28);
 
     let currentSectionId = "hero";
@@ -176,7 +243,7 @@ function initNavbarActiveState() {
 
     const footer = document.getElementById("contact");
     if (footer && window.scrollY + navHeight + 120 >= footer.offsetTop) {
-      setActiveHref(null);
+      setActiveHref("#faq");
       return;
     }
 
@@ -245,6 +312,35 @@ function initDesignFilterTabs() {
         const nextIndex = (index + dir + tabs.length) % tabs.length;
         tabs[nextIndex].focus();
         setFilter(tabs[nextIndex]);
+      }
+    });
+  });
+}
+
+/**
+ * 2b. Interaksi FAQ Accordion (Hanya 1 Pertanyaan Terbuka pada Satu Waktu)
+ */
+function initFaqAccordion() {
+  const faqItems = Array.from(document.querySelectorAll(".faq .faq__item"));
+  if (!faqItems.length) return;
+
+  faqItems.forEach((item) => {
+    const trigger = item.querySelector(".faq__trigger");
+    if (!trigger) return;
+
+    trigger.addEventListener("click", () => {
+      const isAlreadyOpen = item.classList.contains("is-open");
+
+      // Tutup seluruh pertanyaan lain terlebih dahulu
+      faqItems.forEach((otherItem) => {
+        otherItem.classList.remove("is-open");
+        otherItem.querySelector(".faq__trigger")?.setAttribute("aria-expanded", "false");
+      });
+
+      // Jika pertanyaan yang diklik sebelumnya tertutup, maka buka
+      if (!isAlreadyOpen) {
+        item.classList.add("is-open");
+        trigger.setAttribute("aria-expanded", "true");
       }
     });
   });
@@ -437,34 +533,88 @@ function initTasteskillMotionFallbacks() {
     });
   }, 180);
 
-  // E. Step-by-Step Arrival Loop ([data-ly-steps]) di Cara Pemesanan — aktif di HP (< 640px) maupun saat file://
-  setTimeout(() => {
-    if (isReduced) return;
-    document.querySelectorAll("[data-ly-steps]").forEach((box) => {
-      if (box.querySelector(".loop-pause")) return; // Sudah di-mount oleh layout.js di desktop
-      const items = Array.from(box.querySelectorAll("[data-step]"));
-      if (!items.length) return;
-      const every = parseInt(box.dataset.lySteps, 10) || 700;
-      let paused = false;
+  // E. Animasi Alur Pre-Order Halus (01 -> 02 -> 03 -> 04) — Bebas Kedip & 60fps di HP maupun Laptop
+  document.querySelectorAll("[data-order-steps]").forEach((box) => {
+    const items = Array.from(box.querySelectorAll("[data-step]"));
+    if (!items.length) return;
 
-      const setStep = (n) => items.forEach((s, k) => s.classList.toggle("is-off", k >= n));
+    // Pastikan tidak ada class .is-off sisa dari layout.js
+    items.forEach((el) => el.classList.remove("is-off"));
 
-      const tick = async () => {
-        while (true) {
-          await new Promise((r) => setTimeout(r, 2400));
-          if (paused) continue;
-          setStep(0);
-          for (let n = 1; n <= items.length; n++) {
-            await new Promise((r) => setTimeout(r, n === 1 ? 380 : every));
-            if (paused) {
-              setStep(items.length);
-              break;
-            }
-            setStep(n);
-          }
+    if (isReduced) {
+      items.forEach((el) => el.classList.add("is-step-done"));
+      return;
+    }
+
+    let activeIndex = 0;
+    let isVisible = true;
+    let manualHoldUntil = 0;
+
+    const applyStepState = (currentIdx, isResetting = false) => {
+      items.forEach((item, idx) => {
+        if (isResetting) {
+          item.classList.remove("is-step-active", "is-step-done");
+          item.classList.add("is-step-reset");
+          return;
         }
+        item.classList.remove("is-step-reset");
+        const isActive = idx === currentIdx;
+        const isDone = idx < currentIdx;
+        item.classList.toggle("is-step-active", isActive);
+        item.classList.toggle("is-step-done", isDone);
+      });
+    };
+
+    // Izinkan pengguna menyentuh/hover kartu langkah secara langsung
+    items.forEach((item, idx) => {
+      const activateManual = () => {
+        manualHoldUntil = Date.now() + 2600;
+        activeIndex = idx;
+        applyStepState(activeIndex, false);
       };
-      tick();
+      item.addEventListener("pointerenter", activateManual, { passive: true });
+      item.addEventListener("click", activateManual, { passive: true });
     });
-  }, 260);
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            isVisible = entry.isIntersecting;
+          });
+        },
+        { threshold: 0.1 }
+      );
+      io.observe(box);
+    }
+
+    // Mulai dari langkah 01
+    applyStepState(0, false);
+
+    const stepDuration = 1450;
+    const endHoldDuration = 1100;
+    const resetFadeDuration = 380;
+
+    const runSmoothLoop = async () => {
+      while (true) {
+        await new Promise((r) => setTimeout(r, stepDuration));
+        if (!isVisible || Date.now() < manualHoldUntil) continue;
+
+        if (activeIndex < items.length - 1) {
+          activeIndex += 1;
+          applyStepState(activeIndex, false);
+        } else {
+          // Setelah langkah 04 selesai, tahan sebentar lalu reset halus ke langkah 01
+          await new Promise((r) => setTimeout(r, endHoldDuration));
+          if (Date.now() < manualHoldUntil) continue;
+          applyStepState(-1, true);
+          await new Promise((r) => setTimeout(r, resetFadeDuration));
+          activeIndex = 0;
+          applyStepState(0, false);
+        }
+      }
+    };
+
+    runSmoothLoop();
+  });
 }

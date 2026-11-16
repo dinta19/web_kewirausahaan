@@ -1,6 +1,6 @@
 /* ==========================================================================
    STYLE.CSS — Ekstensi Halaman Produk untuk Taste-Skill 2.5 (design-taste-frontend)
-   Proyek : Landing Page Lanyard + Carabiner SI Telkom University Jakarta
+   Proyek : Landing Page Lanyard + Carabiner Telkom University Jakarta
    Tim    : Kelompok 5 (Minangkabau United)
    ========================================================================== */
 
@@ -30,41 +30,526 @@
   border-radius: var(--r-sm);
 }
 
-/* 1b. Indikator Garis Bawah Navbar Saat Section Aktif (Scroll-Spy) */
-.nav__link::after {
-  content: "";
-  position: absolute;
-  left: var(--s-3);
-  right: var(--s-3);
-  bottom: -2px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform var(--dur) var(--ease);
-  pointer-events: none;
+/* 1b. Navbar Responsif:
+   - Laptop / Desktop (>= 768px): Floating Pill (Backdrop blur, Shrink on scroll, Modern, Hemat ruang)
+   - HP / Mobile (<= 767px)     : Bottom Tab Bar ala Aplikasi Mobile */
+.nav__icon {
+  display: none;
 }
 
-.nav__link[aria-current="page"]::after,
-.nav__link.is-active::after {
-  transform: scaleX(1);
-  transform-origin: left;
+.nav__label {
+  display: inline;
 }
 
-@media (min-width: 1024px) and (max-width: 1279px) {
+/* --- MODE LAPTOP / DESKTOP: FLOATING PILL (>= 768px) --- */
+@media (min-width: 768px) {
+  .nav {
+    position: fixed;
+    top: 16px;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    z-index: 60;
+    height: auto;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    pointer-events: none;
+    transition: top 260ms var(--ease);
+  }
+
+  .nav.is-scrolled {
+    top: 10px;
+  }
+
+  .nav > .nav__bar {
+    pointer-events: auto;
+    position: relative;
+    width: max-content;
+    max-width: calc(100vw - 28px);
+    margin-inline: auto;
+    height: 58px;
+    padding: 7px 8px 7px 22px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--p-bg) 82%, transparent);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid color-mix(in oklab, var(--p-accent) 34%, var(--line-strong));
+    box-shadow:
+      0 10px 30px -10px rgb(34 31 28 / 0.16),
+      0 2px 8px -2px rgb(34 31 28 / 0.08),
+      0 0 0 1px color-mix(in oklab, #ffffff 60%, transparent) inset,
+      0 0 22px -6px color-mix(in oklab, var(--p-accent) 24%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    transition:
+      height 260ms var(--ease),
+      padding 260ms var(--ease),
+      gap 260ms var(--ease),
+      background-color 260ms var(--ease),
+      border-color 260ms var(--ease),
+      box-shadow 260ms var(--ease);
+  }
+
+  /* Shrink on scroll:
+     Saat di-scroll (.is-scrolled) dan belum dibuka manual (.is-pill-expanded),
+     pilihan menu tengah (.nav__links) tertutup dan hanya menyisakan ikon/logo Clipsi + tombol Pre-Order */
+  .nav.is-scrolled > .nav__bar {
+    height: 50px;
+    padding: 5px 6px 5px 14px;
+    gap: 6px;
+    background: color-mix(in oklab, var(--p-bg) 92%, transparent);
+    border-color: color-mix(in oklab, var(--p-accent) 48%, var(--line-strong));
+    box-shadow:
+      0 14px 34px -10px rgb(34 31 28 / 0.22),
+      0 4px 10px -2px rgb(34 31 28 / 0.1),
+      0 0 0 1px color-mix(in oklab, #ffffff 70%, transparent) inset,
+      0 0 24px -5px color-mix(in oklab, var(--p-accent) 30%, transparent);
+  }
+
+  .nav.is-scrolled.is-pill-expanded > .nav__bar {
+    height: 54px;
+    padding: 6px 8px 6px 18px;
+    gap: 16px;
+  }
+
+  .nav__logo {
+    font-size: 20px;
+    padding: 6px 10px 6px 6px;
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color 200ms var(--ease),
+      transform 200ms var(--ease);
+  }
+
+  .nav.is-scrolled .nav__logo:hover {
+    background: color-mix(in oklab, var(--p-accent) 10%, transparent);
+  }
+
+  .nav.is-scrolled .nav__logo:active {
+    transform: scale(0.96);
+  }
+
+  .nav__links {
+    display: flex !important;
+    align-items: center;
+    align-self: center;
+    gap: 2px;
+    flex: 0 1 auto;
+    max-width: 720px;
+    opacity: 1;
+    transform: scale(1);
+    transform-origin: left center;
+    overflow: visible;
+    transition:
+      max-width 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease,
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Saat di-scroll dan belum diklik ikon Clipsi-nya, sembunyikan seluruh pilihan menu tengah */
+  .nav.is-scrolled:not(.is-pill-expanded) .nav__links {
+    max-width: 0 !important;
+    opacity: 0 !important;
+    transform: scale(0.9);
+    overflow: hidden !important;
+    pointer-events: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .nav.is-scrolled:not(.is-pill-expanded) .nav__menu {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .nav__item {
+    display: flex !important;
+    align-items: center;
+    height: 100%;
+  }
+
+  .nav__link {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink);
+    transition:
+      background-color 200ms var(--ease),
+      color 200ms var(--ease);
+  }
+
+  .nav.is-scrolled .nav__link {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .nav__link::before,
   .nav__link::after {
-    left: var(--s-2);
-    right: var(--s-2);
+    display: none !important;
+  }
+
+  .nav__link:hover,
+  .nav__link:focus-visible,
+  .nav__item:hover > .nav__link {
+    color: var(--p-accent);
+    background: color-mix(in oklab, var(--p-ink) 5%, transparent);
+  }
+
+  .nav__link[aria-current="page"],
+  .nav__link.is-active {
+    color: var(--p-accent);
+    font-weight: 600;
+    background: color-mix(in oklab, var(--p-accent) 11%, transparent);
+  }
+
+  .nav__actions {
+    display: flex !important;
+    align-items: center;
+    margin-left: 2px;
+  }
+
+  .nav__actions .btn {
+    height: 40px !important;
+    padding-inline: 18px !important;
+    border-radius: 999px !important;
+    font-size: 14px !important;
+    transition:
+      height 260ms var(--ease),
+      padding 260ms var(--ease),
+      font-size 260ms var(--ease),
+      background-color var(--dur) var(--ease);
+  }
+
+  .nav.is-scrolled .nav__actions .btn {
+    height: 36px !important;
+    padding-inline: 15px !important;
+    font-size: 13.5px !important;
+  }
+
+  .nav__toggle,
+  .nav__expand {
+    display: none !important;
+  }
+
+  /* Dropdown Mega Menu Produk di bawah Floating Pill */
+  .nav__menu {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: calc(100% + 12px);
+    width: min(920px, calc(100vw - 32px));
+    padding: var(--s-5);
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line-strong);
+    background: color-mix(in oklab, var(--p-bg) 95%, #ffffff);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow:
+      0 24px 48px -12px rgb(34 31 28 / 0.22),
+      0 4px 12px -2px rgb(34 31 28 / 0.08);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%) translateY(-6px);
+    transition:
+      opacity 180ms var(--ease),
+      transform 180ms var(--ease),
+      visibility 0s linear 180ms;
+  }
+
+  .nav__menu::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -16px;
+    height: 16px;
+  }
+
+  .nav__menu > .wrap {
+    width: 100%;
+  }
+
+  .nav__item:hover > .nav__menu,
+  .nav__item:focus-within > .nav__menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 100ms, 100ms, 100ms;
+  }
+
+  .nav__item:hover > .nav__link .chev,
+  .nav__item:focus-within > .nav__link .chev {
+    transform: rotate(180deg);
   }
 }
 
-@media (max-width: 1023px) {
-  .nav.is-open .nav__link::after {
+/* Penyesuaian kerapatan Floating Pill pada layar laptop kecil (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .nav > .nav__bar {
+    gap: 10px;
+    padding: 6px 6px 6px 16px;
+  }
+
+  .nav__logo {
+    font-size: 18px;
+  }
+
+  .nav__link {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .nav__actions .btn {
+    padding-inline: 14px !important;
+    font-size: 13px !important;
+  }
+
+  .nav__menu .grid > .menu-card.span-4 {
+    grid-column: auto / span 4;
+  }
+}
+
+/* --- MODE HP / MOBILE (<= 767px):
+   1. Di Atas Layar  : Kapsul ringkas (Ikon/Logo Clipsi + Tombol Pre-Order Sekarang)
+   2. Di Bawah Layar : Bottom Tab Bar 6 Menu ala Aplikasi --- */
+@media (max-width: 767px) {
+  /* Sembunyikan actionbar lama agar tidak bertumpuk dengan Bottom Tab Bar */
+  .actionbar {
+    display: none !important;
+  }
+
+  :root:has(> body > nav.actionbar) {
+    --bar: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  /* Container header di bagian atas untuk menampung kapsul Ikon Clipsi + Pre-Order
+     (tanpa backdrop-filter pada parent agar .nav__links yang position: fixed tetap mengacu ke viewport bawah) */
+  .nav {
+    position: fixed;
+    top: 12px !important;
     left: 0;
-    right: auto;
-    width: 24px;
-    bottom: 10px;
+    right: 0;
+    bottom: auto !important;
+    z-index: 60;
+    height: auto;
+    padding: 0 12px;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    pointer-events: none;
+  }
+
+  .nav > .nav__bar {
+    pointer-events: auto;
+    position: relative;
+    z-index: 1;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    margin-inline: auto;
+    height: 46px;
+    min-height: 0;
+    padding: 5px 6px 5px 14px;
+    border-radius: 999px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  /* Latar kapsul atas (Clipsi + Pre-Order Sekarang) digambar lewat ::before
+     supaya .nav__links tetap bebas menjadi fixed Bottom Tab Bar di bagian bawah layar */
+  .nav > .nav__bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--p-bg) 92%, #ffffff);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid color-mix(in oklab, var(--p-accent) 42%, var(--line-strong));
+    box-shadow:
+      0 10px 26px -8px rgb(34 31 28 / 0.2),
+      0 2px 8px -2px rgb(34 31 28 / 0.08),
+      0 0 0 1px color-mix(in oklab, #ffffff 70%, transparent) inset,
+      0 0 18px -5px color-mix(in oklab, var(--p-accent) 24%, transparent);
+  }
+
+  .nav__logo {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    font-size: 17px !important;
+    padding: 2px 4px 2px 2px;
+  }
+
+  .nav__logo .mark:not(.mark--initial) {
+    width: 18px;
+    height: 18px;
+  }
+
+  .nav__actions,
+  .nav:not(.is-open) .nav__actions {
+    display: flex !important;
+    align-items: center;
+    margin-left: 0 !important;
+  }
+
+  .nav__actions .btn,
+  .nav:not(.is-open) .nav__actions .btn {
+    height: 34px !important;
+    padding-inline: 14px !important;
+    border-radius: 999px !important;
+    font-size: 12.5px !important;
+  }
+
+  /* Sembunyikan tombol hamburger & dropdown desktop di HP */
+  .nav__toggle,
+  .nav__menu,
+  .nav__expand,
+  .nav__link .chev {
+    display: none !important;
+  }
+
+  /* Bottom Tab Bar 6 Menu melayang di bagian bawah layar HP */
+  .nav__links,
+  .nav.is-open .nav__links {
+    pointer-events: auto;
+    position: fixed !important;
+    top: auto !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    z-index: 65;
+    width: auto !important;
+    max-width: 480px;
+    margin-inline: auto !important;
+    padding: 5px 6px !important;
+    border-radius: 22px;
+    background: color-mix(in oklab, var(--p-bg) 90%, #ffffff) !important;
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid color-mix(in oklab, var(--p-accent) 26%, var(--line-strong));
+    box-shadow:
+      0 -4px 24px -6px rgb(34 31 28 / 0.14),
+      0 10px 28px -6px rgb(34 31 28 / 0.24),
+      0 0 0 1px color-mix(in oklab, #ffffff 72%, transparent) inset;
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    overflow: visible !important;
+  }
+
+  .nav__item,
+  .nav.is-open .nav__item {
+    display: flex !important;
+    height: auto !important;
+    min-width: 0;
+    border: 0 !important;
+  }
+
+  .nav__link,
+  .nav.is-open .nav__link {
+    width: 100%;
+    height: auto !important;
+    min-height: 52px;
+    padding: 5px 2px 4px !important;
+    border-radius: 15px;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px !important;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--p-muted);
+    background: transparent;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    transition:
+      color 180ms var(--ease),
+      background-color 180ms var(--ease),
+      transform 150ms var(--ease);
+  }
+
+  .nav__link::before,
+  .nav__link::after {
+    display: none !important;
+  }
+
+  .nav__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 22px;
+    border-radius: 999px;
+    transition:
+      background-color 200ms var(--ease),
+      color 200ms var(--ease),
+      transform 200ms var(--ease);
+  }
+
+  .nav__icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .nav__label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav__link[aria-current="page"],
+  .nav__link.is-active {
+    color: var(--p-accent);
+    font-weight: 600;
+  }
+
+  .nav__link[aria-current="page"] .nav__icon,
+  .nav__link.is-active .nav__icon {
+    background: color-mix(in oklab, var(--p-accent) 15%, transparent);
+    color: var(--p-accent);
+    transform: translateY(-1px);
+  }
+
+  .nav__link:active {
+    transform: scale(0.94);
+  }
+
+  /* Ruang atas menyesuaikan kapsul Clipsi + Pre-Order di atas layar HP, dan ruang bawah untuk Bottom Tab Bar */
+  main > :is(.hero, .section--hero) {
+    padding-top: calc(64px + var(--s-4)) !important;
+  }
+
+  footer.closing {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -100,6 +585,98 @@ h1.ly-locked br.ly-br {
 .hero-visual {
   min-width: 0;
   max-width: 100%;
+}
+
+/* 2b. Hero Facts (Kombinasi 2-in-1, Varian Eksklusif, Serah Terima):
+   - Tampil baik di Laptop maupun di HP (override display: none dari system.css)
+   - Memiliki jarak atas (margin-top & padding-top + garis pemisah halus) agar tidak berdempetan dengan tombol Pre-Order */
+.hero-copy > .hero-facts,
+.hero-facts {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-5);
+  margin-top: var(--s-7) !important;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line);
+}
+
+.hero-facts > div {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.hero-facts dt {
+  font-size: var(--t-small);
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.hero-facts dd {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+@media (max-width: 767px) {
+  /* Di layar HP:
+     1. Sembunyikan paragraf "Kenalin merchandise khas..." (.t-lead)
+     2. Gunakan display: contents pada .hero-copy agar urutan elemen di Hero HP menjadi:
+        Notice -> H1 Judul -> Gambar Produk (.hero-visual) -> Tombol Pre-Order (.btn-row) -> Info Ringkas (.hero-facts) */
+  .hero-text.hero-split {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+  }
+
+  .hero-split > .hero-copy {
+    display: contents !important;
+  }
+
+  .hero-copy > .hero-notice {
+    order: 1;
+    margin-top: 0 !important;
+  }
+
+  .hero-copy > h1 {
+    order: 2;
+    margin-top: var(--s-3) !important;
+  }
+
+  .hero-split > .hero-visual {
+    order: 3;
+    margin-top: var(--s-5) !important;
+  }
+
+  .hero-copy > .t-lead {
+    display: none !important;
+  }
+
+  .hero-copy > .btn-row {
+    order: 4;
+    margin-top: var(--s-5) !important;
+  }
+
+  .hero-copy > .hero-facts,
+  .hero-facts {
+    order: 5;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-3);
+    margin-top: var(--s-5) !important;
+    padding-top: var(--s-4);
+  }
+
+  .hero-facts dt {
+    font-size: 12px;
+  }
+
+  .hero-facts dd {
+    font-size: 13px;
+    line-height: 1.35;
+  }
 }
 
 main > :is(.hero, .section--hero) {
@@ -576,8 +1153,113 @@ footer.closing > .wrap {
   }
 }
 
+/* 3c. Animasi Alur Pre-Order (4 Langkah: 01 -> 02 -> 03 -> 04)
+   - Menggunakan GPU-accelerated cubic-bezier (tanpa kedipan blank opacity: 0)
+   - Dilengkapi indikator progress bar halus di bagian atas kartu & highlight nomor langkah */
 .steps-loop-grid {
   position: relative;
+}
+
+.steps-loop-grid > [data-step] {
+  position: relative;
+  overflow: hidden;
+  opacity: 0.78;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity, border-color, box-shadow;
+  transition:
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Garis progress bar halus di tepi atas tiap kartu langkah */
+.steps-loop-grid > [data-step]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--p-accent), color-mix(in oklab, var(--p-accent) 70%, #ff7b7b));
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  transition:
+    transform 1350ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 350ms ease;
+}
+
+.steps-loop-grid > [data-step].is-step-reset::before {
+  transition:
+    transform 0s linear 300ms,
+    opacity 280ms ease;
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+.steps-loop-grid > [data-step] .step-num {
+  transition:
+    background-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* State Langkah yang Sedang Aktif */
+.steps-loop-grid > [data-step].is-step-active {
+  opacity: 1;
+  transform: translate3d(0, -3px, 0);
+  border-color: color-mix(in oklab, var(--p-accent) 52%, var(--line-strong));
+  background: color-mix(in oklab, var(--card) 94%, #ffffff);
+  box-shadow:
+    0 12px 28px -14px rgb(176 28 34 / 0.22),
+    0 4px 12px -4px rgb(34 31 28 / 0.08);
+}
+
+.steps-loop-grid > [data-step].is-step-active::before {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.steps-loop-grid > [data-step].is-step-active .step-num {
+  background: var(--p-accent);
+  color: var(--p-accent-ink);
+  border-color: var(--p-accent);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--p-accent) 16%, transparent);
+}
+
+/* State Langkah yang Sudah Terlewati pada Siklus Berjalan */
+.steps-loop-grid > [data-step].is-step-done {
+  opacity: 0.94;
+  transform: translate3d(0, 0, 0);
+  border-color: color-mix(in oklab, var(--p-accent) 26%, var(--line));
+}
+
+.steps-loop-grid > [data-step].is-step-done::before {
+  transform: scaleX(1);
+  opacity: 0.55;
+}
+
+.steps-loop-grid > [data-step].is-step-done .step-num {
+  background: color-mix(in oklab, var(--p-accent) 12%, var(--bg));
+  color: var(--p-accent);
+  border-color: color-mix(in oklab, var(--p-accent) 42%, var(--line-strong));
+  box-shadow: none;
+  transform: scale(1);
+}
+
+@media (max-width: 767px) {
+  .steps-loop-grid > [data-step] {
+    opacity: 0.85;
+  }
+
+  .steps-loop-grid > [data-step].is-step-active {
+    transform: translate3d(0, -2px, 0) scale(1.01);
+  }
 }
 
 @media (max-width: 639px) {
@@ -830,4 +1512,140 @@ footer.closing > .wrap {
   text-align: center;
   gap: var(--s-1);
   font-size: var(--t-small);
+}
+
+/* 9. FAQ Accordion Interaktif (Single-Open, Hemat Ruang) */
+main > section#faq {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.faq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.faq > .faq__item {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  transition:
+    border-color 220ms var(--ease),
+    background-color 220ms var(--ease),
+    box-shadow 220ms var(--ease);
+}
+
+.faq > .faq__item:first-child {
+  padding-top: 0;
+}
+
+.faq > .faq__item:hover {
+  border-color: var(--line-strong);
+}
+
+.faq > .faq__item.is-open {
+  border-color: color-mix(in oklab, var(--p-accent) 45%, var(--line-strong));
+  box-shadow: 0 8px 24px -14px rgb(34 31 28 / 0.14);
+}
+
+.faq__trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 var(--t-body) / 1.4 var(--font-text);
+  text-align: left;
+  cursor: pointer;
+  transition: color 180ms var(--ease);
+}
+
+.faq__trigger:hover {
+  color: var(--p-accent);
+}
+
+.faq__item.is-open .faq__trigger {
+  color: var(--p-accent);
+  font-weight: 600;
+}
+
+.faq__question {
+  flex: 1 1 auto;
+}
+
+.faq__icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms var(--ease),
+    color 200ms var(--ease);
+}
+
+.faq__icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.faq__item.is-open .faq__icon {
+  background: var(--p-accent);
+  color: var(--p-accent-ink);
+  transform: rotate(180deg);
+}
+
+.faq__content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.faq__item.is-open .faq__content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.faq__body {
+  overflow: hidden;
+}
+
+.faq__body > p {
+  margin: 0;
+  padding: 0 var(--s-5) var(--s-5);
+  color: var(--ink);
+  font-size: var(--t-body);
+  line-height: 1.6;
+  max-width: 64ch;
+}
+
+@media (max-width: 639px) {
+  .faq__trigger {
+    padding: var(--s-4);
+    font-size: 15px;
+  }
+
+  .faq__body > p {
+    padding: 0 var(--s-4) var(--s-4);
+    font-size: 14.5px;
+  }
 }

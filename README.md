@@ -1,6 +1,6 @@
-# Landing Page Merchandise: Lanyard + Carabiner SI Telkom University Jakarta
+# Landing Page Merchandise: Lanyard + Carabiner Telkom University Jakarta
 
-Website statis satu halaman (*Single-Page Landing Page*) untuk mempromosikan dan menerima **Pre-Order (PO) Batch 1** produk **Lanyard Sublimasi + Carabiner Logam** khas Program Studi **Sistem Informasi Telkom University Jakarta** oleh **Kelompok 5 (Minangkabau United)**.
+Website statis satu halaman (*Single-Page Landing Page*) untuk mempromosikan dan menerima **Pre-Order (PO) Batch 1** produk **Lanyard Sublimasi + Carabiner Logam** khas **Telkom University Jakarta** oleh **Kelompok 5 (Minangkabau United)**.
 
 Dibangun menggunakan arsitektur **`design-taste-frontend` (`tasteskill 2.5.0`)**: sistem desain satu kesatuan (`assets/system.css`, `assets/layout/layout.css`, `assets/motion/motion.css`), ritme satu section per layar, *equal left & right edges* (`.wrap` 12 kolom), tipografi **Funnel Display + Funnel Sans**, palet **Merah Telkom (`#b01c22`) + Krem Hangat (`#f7f3ec`) + Ink (`#221f1c`)**, serta *quiet micro-interactions*.
 
@@ -16,7 +16,7 @@ Dibangun menggunakan arsitektur **`design-taste-frontend` (`tasteskill 2.5.0`)**
 ├── js/
 │   └── main.js                       # Objek CONFIG terpusat + filter tab desain & image fallback
 ├── assets/
-│   ├── favicon.svg                   # Ikon tab browser bertema SI Merah Telkom
+│   ├── favicon.svg                   # Ikon tab browser bertema Merah Telkom University
 │   ├── system.css                    # Sistem token, grid 12 kolom, nav, kartu, FAQ & footer (taste-skill)
 │   ├── system.js                     # Handler navigasi mobile sheet, tab & guard (taste-skill)
 │   ├── layout/                       # Layout ritme layar & hero split (layout.css, layout.js)
@@ -60,7 +60,7 @@ Seluruh data yang perlu disesuaikan oleh tim sudah dikumpulkan di **satu objek `
 | Properti di `CONFIG` (`js/main.js`) | Nilai Saat Ini | Keterangan & Contoh Pengisian |
 | :--- | :--- | :--- |
 | `whatsappNumber` | `"6281234567890"` | Nomor WA Admin format `62` tanpa `+` atau spasi (contoh: `"6281398765432"`) |
-| `whatsappDisplay` | `"0812-XXXX-XXXX (Admin SI Merch)"` | Teks nomor WA yang tampil di Footer |
+| `whatsappDisplay` | `"0812-XXXX-XXXX (Admin Telkom University Merch)"` | Teks nomor WA yang tampil di Footer |
 | `googleFormUrl` | `"https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"` | Tautan Google Form / Linktree Pre-Order Batch 1 |
 | `prices.bundling` | `"Rp XX.000"` | Harga Paket Bundling Lanyard + Carabiner (contoh: `"Rp 35.000"`) |
 | `prices.bundlingStrike` | `"Rp XX.000"` | Harga normal jika beli terpisah (contoh: `"Rp 45.000"`) |
@@ -71,8 +71,8 @@ Seluruh data yang perlu disesuaikan oleh tim sudah dikumpulkan di **satu objek `
 | `codLocation` | `"Area Kampus Tel-U Jakarta & Market Day"` | Lokasi pengambilan COD gratis di kampus |
 | `dpPolicy` | `"Bisa DP atau Langsung Lunas via QRIS"` | Ketentuan pembayaran DP pada bagian FAQ |
 | `warrantyClaimWindow` | `"Maksimal 2x24 Jam Sejak COD"` | Batas waktu klaim garansi tukar produk baru |
-| `social.instagramUrl` | `"https://instagram.com/ISI_USERNAME_IG"` | Link profil Instagram resmi tim |
-| `social.instagramHandle` | `"@minangkabau.united"` | Username Instagram tim |
+| `social.instagramUrl` | `"https://www.instagram.com/clipsi.studio/"` | Link profil Instagram resmi tim |
+| `social.instagramHandle` | `"@clipsi.studio"` | Username Instagram tim |
 | `social.tiktokUrl` | `"https://tiktok.com/@ISI_USERNAME_TIKTOK"` | Link profil TikTok resmi tim |
 | `social.tiktokHandle` | `"@minangkabau.united"` | Username TikTok tim |
 
