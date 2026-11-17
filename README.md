@@ -62,10 +62,10 @@ Seluruh data yang perlu disesuaikan oleh tim sudah dikumpulkan di **satu objek `
 | `whatsappNumber` | `"6281234567890"` | Nomor WA Admin format `62` tanpa `+` atau spasi (contoh: `"6281398765432"`) |
 | `whatsappDisplay` | `"0812-XXXX-XXXX (Admin Telkom University Merch)"` | Teks nomor WA yang tampil di Footer |
 | `googleFormUrl` | `"https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"` | Tautan Google Form / Linktree Pre-Order Batch 1 |
-| `prices.bundling` | `"Rp XX.000"` | Harga Paket Bundling Lanyard + Carabiner (contoh: `"Rp 35.000"`) |
-| `prices.bundlingStrike` | `"Rp XX.000"` | Harga normal jika beli terpisah (contoh: `"Rp 45.000"`) |
-| `prices.lanyardOnly` | `"Rp XX.000"` | Harga satuan Lanyard Saja (contoh: `"Rp 25.000"`) |
-| `prices.carabinerOnly` | `"Rp XX.000"` | Harga satuan Carabiner Saja (contoh: `"Rp 15.000"`) |
+| `prices.bundling` | `"Rp 30.000"` | Harga Paket Bundling Lanyard + Carabiner (contoh: `"Rp 35.000"`) |
+| `prices.bundlingStrike` | `"Rp 35.000"` | Harga normal jika beli terpisah (contoh: `"Rp 45.000"`) |
+| `prices.lanyardOnly` | `"Rp 20.000"` | Harga satuan Lanyard Saja (contoh: `"Rp 25.000"`) |
+| `prices.carabinerOnly` | `"Rp 15.000"` | Harga satuan Carabiner Saja (contoh: `"Rp 15.000"`) |
 | `poCloseDate` | `"Batch 1 (Segera Ditutup)"` | Tanggal penutupan PO Batch 1 (contoh: `"25 November 2026"`) |
 | `productionEstimate` | `"7–10 Hari Kerja"` | Estimasi lama produksi vendor |
 | `codLocation` | `"Area Kampus Tel-U Jakarta & Market Day"` | Lokasi pengambilan COD gratis di kampus |
@@ -73,8 +73,6 @@ Seluruh data yang perlu disesuaikan oleh tim sudah dikumpulkan di **satu objek `
 | `warrantyClaimWindow` | `"Maksimal 2x24 Jam Sejak COD"` | Batas waktu klaim garansi tukar produk baru |
 | `social.instagramUrl` | `"https://www.instagram.com/clipsi.studio/"` | Link profil Instagram resmi tim |
 | `social.instagramHandle` | `"@clipsi.studio"` | Username Instagram tim |
-| `social.tiktokUrl` | `"https://tiktok.com/@ISI_USERNAME_TIKTOK"` | Link profil TikTok resmi tim |
-| `social.tiktokHandle` | `"@minangkabau.united"` | Username TikTok tim |
 
 ---
 
@@ -115,3 +113,135 @@ Token warna dan tipografi hasil *deal* (`start.mjs brand`) berada pada blok `<st
   --font-text: "Funnel Sans", system-ui, sans-serif;
 }
 ```
+
+---
+
+## 📊 5. Panduan Menghubungkan Form Web ke Google Sheets (100% Gratis)
+
+Website ini sudah dilengkapi **Modal Checkout Pre-Order Langsung di Web** tanpa perlu login customer. Berikut langkah 2 menit untuk menghubungkannya ke Google Sheets tim Anda:
+
+1. Buat **Google Spreadsheet** baru di Google Drive tim Anda (misal diberi nama: `Rekap Pre-Order Clipsi`).
+2. Di menu atas Spreadsheet, klik **Extensions (Ekstensi)** → **Apps Script**.
+3. Hapus kode yang ada di dalamnya, lalu *copy-paste* kode di bawah ini:
+
+```javascript
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheets()[0];
+
+    // Buat baris judul kolom otomatis jika sheet masih kosong
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "Waktu Order",
+        "Kode Pesanan",
+        "Nama Lengkap",
+        "No. WhatsApp",
+        "Paket Produk",
+        "Desain Lanyard",
+        "Desain Carabiner",
+        "Jumlah",
+        "Total Harga",
+        "Nominal Transfer",
+        "Skema Bayar",
+        "Metode Ambil",
+        "Catatan",
+        "Status Pesanan"
+      ]);
+      sheet.getRange(1, 1, 1, 14).setFontWeight("bold").setBackground("#f7f3ec");
+      sheet.setFrozenRows(1);
+    }
+
+    var data = JSON.parse(e.postData.contents);
+
+    sheet.appendRow([
+      data.timestamp || new Date().toLocaleString("id-ID"),
+      data.orderId || "-",
+      data.customerName || "-",
+      "'" + (data.customerPhone || "-"), // Tanda kutip menjaga angka 0 di depan nomor HP
+      data.packageType || "-",
+      data.lanyardDesign || "-",
+      data.carabinerDesign || "-",
+      Number(data.quantity) || 1,
+      data.totalPrice || "-",
+      data.amountToPayNow || "-",
+      data.paymentScheme || "-",
+      data.pickupMethod || "-",
+      data.notes || "-",
+      data.orderStatus || "Sudah Upload Bukti Pembayaran"
+    ]);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function normalizePhone(phone) {
+  var digits = String(phone || "").replace(/[^0-9]/g, "");
+  if (digits.indexOf("62") === 0) digits = "0" + digits.slice(2);
+  if (digits.indexOf("8") === 0) digits = "0" + digits;
+  return digits;
+}
+
+function doGet(e) {
+  var phoneQuery = normalizePhone(e && e.parameter ? e.parameter.phone : "");
+  if (!phoneQuery || phoneQuery.length < 9) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "error", message: "Nomor WhatsApp tidak valid." }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheets()[0];
+  var rows = sheet.getDataRange().getValues();
+  var results = [];
+
+  for (var i = 1; i < rows.length; i++) {
+    var row = rows[i];
+    if (normalizePhone(row[3]) === phoneQuery) {
+      results.push({
+        timestamp: row[0],
+        orderId: row[1],
+        customerName: row[2],
+        packageType: row[4],
+        lanyardDesign: row[5],
+        carabinerDesign: row[6],
+        quantity: row[7],
+        totalPrice: row[8],
+        amountToPayNow: row[9],
+        paymentScheme: row[10],
+        pickupMethod: row[11],
+        orderStatus: row[13] || "Sudah Upload Bukti Pembayaran"
+      });
+    }
+  }
+
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: "success", orders: results.reverse() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+```
+
+4. Klik tombol **Deploy (Terapkan)** di kanan atas → pilih **New deployment (Deployment baru)**:
+   - Pilih jenis: **Web app (Aplikasi web)**
+   - *Execute as*: **Me (Saya)**
+   - *Who has access*: **Anyone (Siapa saja)** ← *Penting agar customer bisa submit tanpa login!*
+5. Klik **Deploy**, salin **Web App URL** yang muncul (`https://script.google.com/macros/s/.../exec`), lalu tempelkan ke properti `googleSheetWebhookUrl` di dalam file `js/main.js`.
+6. **Mengaktifkan Notifikasi Email Gratis di Google Sheets**:
+   - Di Google Sheets, klik menu **Tools (Alat)** → **Notification settings (Setelan notifikasi)** → **Edit notifications** → pilih *Any changes are made* & *Email - right away*.
+
+### Cara Mengembalikan ke Sistem Lama (Jika Diinginkan)
+Jika sewaktu-waktu Anda ingin kembali ke sistem lama (klik tombol langsung membuka WhatsApp / Google Form), cukup buka `js/main.js` lalu ubah:
+```javascript
+orderMode: "legacy" // Sebelumnya: "web"
+```
+Seluruh tombol akan otomatis kembali seperti semula!

@@ -72,7 +72,7 @@
   </style>
 
   <!-- Stylesheet Kustomisasi Komponen Proyek -->
-  <link rel="stylesheet" href="css/style.css?v=13" />
+  <link rel="stylesheet" href="css/style.css?v=19" />
   <script src="assets/backgrounds/backgrounds.js"></script>
 </head>
 
@@ -548,6 +548,7 @@
 
             <div class="btn-row">
               <a class="btn btn--primary js-wa-order" href="#paket"
+                data-order-design="topographic"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #01 TOPOGRAPHIC.">
                 Pilih #01 Topographic
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -604,6 +605,7 @@
 
             <div class="btn-row">
               <a class="btn btn--primary js-wa-order" href="#paket"
+                data-order-design="heritage"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #02 HERITAGE.">
                 Pilih #02 Heritage
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -653,6 +655,7 @@
               <span class="t-small muted">/ paket</span>
             </div>
             <a class="btn btn--primary js-wa-order" href="#cara-pesan"
+              data-order-pkg="bundling"
               data-wa-message="Halo Admin! Saya mau Pre-Order *Paket Bundling (Lanyard + Carabiner)*. Pilihan desain saya: #01 Topographic / #02 Heritage.">
               Pre-Order Paket Bundling
               <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -682,6 +685,7 @@
               <span class="t-small muted">/ pcs</span>
             </div>
             <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
+              data-order-pkg="lanyard"
               data-wa-message="Halo Admin! Saya mau Pre-Order paket *Lanyard Saja*.">
               Pesan Lanyard Saja
             </a>
@@ -708,6 +712,7 @@
               <span class="t-small muted">/ pcs</span>
             </div>
             <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
+              data-order-pkg="carabiner"
               data-wa-message="Halo Admin Clipsi! Saya mau Pre-Order paket *Carabiner Saja*. Pilihan desain carabiner saya: #01 Topographic / #02 Heritage.">
               Pesan Carabiner Saja
             </a>
@@ -733,6 +738,7 @@
             </div>
             <div class="btn-row">
               <a class="btn btn--primary js-wa-order" href="#cara-pesan"
+                data-wa-only="true"
                 data-wa-message="Halo Admin Clipsi! Kami ingin berkonsultasi mengenai *Pesanan Bulk/Custom* untuk HIMA / Panitia Event.">
                 Hubungi Admin Clipsi
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -741,8 +747,9 @@
                 </svg>
               </a>
               <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"
+                data-web-label="Form Pre-Order Web" data-legacy-label="Buka Google Form PO"
                 target="_blank" rel="noopener noreferrer">
-                Buka Google Form PO
+                Form Pre-Order Web
               </a>
             </div>
           </div>
@@ -819,17 +826,23 @@
         <div class="section-head section-head--split">
           <div>
             <p class="t-label muted">Alur Pre-Order</p>
-            <h2 id="cara-pesan-h">Pesan dalam 4 langkah praktis. <span class="muted">Bayar via QRIS dan ambil gratis di
-                kampus.</span></h2>
+            <h2 id="cara-pesan-h">Pesan dalam 4 langkah praktis. <span class="muted">Langsung di web tanpa perlu buat
+                akun.</span></h2>
           </div>
-          <a class="btn btn--primary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO" target="_blank"
-            rel="noopener noreferrer">
-            Isi Google Form PO
-            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
-              <path class="m-arrow__stem" d="M1 6h8" />
-              <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
-            </svg>
-          </a>
+          <div class="btn-row">
+            <a class="btn btn--primary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"
+              data-web-label="Isi Form Pre-Order" data-legacy-label="Isi Google Form PO" target="_blank"
+              rel="noopener noreferrer">
+              <span class="js-btn-label">Isi Form Pre-Order</span>
+              <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+                <path class="m-arrow__stem" d="M1 6h8" />
+                <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+              </svg>
+            </a>
+            <button type="button" class="btn btn--secondary js-open-history">
+              Cek Riwayat Pesanan
+            </button>
+          </div>
         </div>
 
         <div class="grid steps-loop-grid" data-order-steps>
@@ -844,19 +857,21 @@
 
           <article class="card span-3" data-step>
             <span class="step-num">02</span>
-            <h3>Isi form Pre-Order</h3>
-            <p>
-              Lengkapi data diri dan detail pesananmu melalui tautan Google Form / Linktree atau langsung lewat chat
-              WhatsApp Admin.
+            <h3>Isi form langsung di web</h3>
+            <p data-web-text="Cukup isi Nama &amp; Nomor HP/WhatsApp langsung pada form di website ini tanpa perlu daftar akun atau pindah halaman."
+               data-legacy-text="Lengkapi data diri dan detail pesananmu melalui tautan Google Form / Linktree atau langsung lewat chat WhatsApp Admin.">
+              Cukup isi Nama &amp; Nomor HP/WhatsApp langsung pada form di website ini tanpa perlu daftar akun atau
+              pindah halaman.
             </p>
           </article>
 
           <article class="card span-3" data-step>
             <span class="step-num">03</span>
-            <h3>Bayar via QRIS / E-Wallet</h3>
-            <p>
-              Lakukan pembayaran DP atau langsung lunas secara cashless lewat QRIS maupun E-Wallet favoritmu, lalu
-              unggah bukti bayar.
+            <h3>Bayar via QRIS &amp; konfirmasi</h3>
+            <p data-web-text="Selesaikan pembayaran lewat QRIS / rekening yang tampil di layar. Admin Clipsi akan mengonfirmasi pesanan ke WhatsApp-mu dalam 1x24 jam."
+               data-legacy-text="Lakukan pembayaran DP atau langsung lunas secara cashless lewat QRIS maupun E-Wallet favoritmu, lalu unggah bukti bayar.">
+              Selesaikan pembayaran lewat QRIS / rekening yang tampil di layar. Admin Clipsi akan mengonfirmasi pesanan
+              ke WhatsApp-mu dalam 1x24 jam.
             </p>
           </article>
 
@@ -968,6 +983,7 @@
               kami via WhatsApp.
             </p>
             <a class="link js-wa-order" href="#contact"
+              data-wa-only="true"
               data-wa-message="Halo Admin Clipsi, saya ingin bertanya seputar Pre-Order Lanyard + Carabiner.">
               Tanya Admin via WhatsApp
             </a>
@@ -1115,23 +1131,25 @@
             <p class="t-label muted">Pre-Order · Clipsi</p>
             <h2 id="close-h">Amankan Lanyard + Carabiner milikmu sekarang</h2>
             <p class="t-lead">
-              Pesan lewat WhatsApp Admin atau Google Form sebelum <strong data-config="poCloseDate">Penutupan
+              Pesan langsung di website ini sebelum <strong data-config="poCloseDate">Penutupan
                 PO</strong>, dan ikuti update kami di Instagram <strong
                 data-config="instagramHandle">@clipsi.studio</strong>.
             </p>
           </div>
           <div class="btn-row">
             <a class="btn btn--primary js-wa-order" href="#paket"
+              data-web-label="Pre-Order Sekarang" data-legacy-label="Pre-Order via WhatsApp"
               data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner">
-              Pre-Order via WhatsApp
+              <span class="js-btn-label">Pre-Order Sekarang</span>
               <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path class="m-arrow__stem" d="M1 6h8" />
                 <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
               </svg>
             </a>
-            <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"
-              target="_blank" rel="noopener noreferrer">
-              Isi Google Form PO
+            <a class="btn btn--secondary js-wa-order" href="#contact"
+              data-wa-only="true"
+              data-wa-message="Halo Admin Clipsi, saya ingin bertanya seputar Pre-Order Lanyard + Carabiner.">
+              Tanya Admin Clipsi
             </a>
           </div>
         </div>
@@ -1187,6 +1205,7 @@
             <ul>
               <li>
                 <a href="#paket" class="js-wa-order"
+                  data-wa-only="true"
                   data-wa-message="Halo Admin Clipsi, saya mau tanya info PO Lanyard + Carabiner.">
                   WA: <span data-config="whatsappDisplay">Admin Clipsi</span>
                 </a>
@@ -1199,8 +1218,8 @@
               </li>
               <li>
                 <a href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO" target="_blank" rel="noopener noreferrer"
-                  class="js-gdrive-form">
-                  Google Form PO
+                  class="js-gdrive-form" data-web-label="Form Pre-Order Web" data-legacy-label="Google Form PO">
+                  Form Pre-Order Web
                 </a>
               </li>
             </ul>
@@ -1217,16 +1236,380 @@
   </footer>
 
   <!-- =====================================================================
+       MODAL PEMESANAN LANGSUNG DI WEB (Terhubung ke Google Sheets Webhook)
+       ===================================================================== -->
+  <div class="order-modal" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle" hidden>
+    <div class="order-modal__backdrop" data-close-order-modal></div>
+    <div class="order-modal__dialog" role="document">
+      <!-- Header Modal -->
+      <div class="order-modal__header">
+        <div>
+          <span class="t-label muted">Checkout Pre-Order · Tanpa Perlu Akun</span>
+          <h3 id="orderModalTitle">Formulir Pemesanan Clipsi</h3>
+        </div>
+        <button type="button" class="order-modal__close" data-close-order-modal aria-label="Tutup formulir pemesanan">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navigasi Tab Modal: Buat Pesanan vs Cek Riwayat Pesanan -->
+      <div class="order-modal__tabs" id="orderModalTabs" role="tablist" aria-label="Mode Pemesanan">
+        <button type="button" class="order-modal__tab is-active" role="tab" aria-selected="true"
+          data-modal-tab="order" id="tabBtnOrder">
+          Buat Pesanan Baru
+        </button>
+        <button type="button" class="order-modal__tab" role="tab" aria-selected="false"
+          data-modal-tab="history" id="tabBtnHistory">
+          Cek Riwayat Pesanan
+        </button>
+      </div>
+
+      <!-- STEP 1: FORM INPUT PESANAN -->
+      <form class="order-modal__body" id="clipsiOrderForm" novalidate>
+        <!-- Pilihan Paket -->
+        <div class="order-field">
+          <label class="order-label">1. Pilih Paket Produk <span class="req">*</span></label>
+          <div class="order-pkg-grid" role="radiogroup" aria-label="Pilihan Paket Produk">
+            <label class="order-pkg-option is-selected">
+              <input type="radio" name="packageType" value="bundling" checked />
+              <span class="order-pkg-option__top">
+                <strong>Paket Bundling 2-in-1</strong>
+                <span class="order-pkg-badge">Hemat</span>
+              </span>
+              <span class="order-pkg-option__desc">Lanyard + Carabiner</span>
+              <span class="order-pkg-option__price" data-config="priceBundling">Rp 30.000</span>
+            </label>
+
+            <label class="order-pkg-option">
+              <input type="radio" name="packageType" value="lanyard" />
+              <span class="order-pkg-option__top">
+                <strong>Lanyard Saja</strong>
+              </span>
+              <span class="order-pkg-option__desc">Tali Lanyard 2 Sisi</span>
+              <span class="order-pkg-option__price" data-config="priceLanyard">Rp 20.000</span>
+            </label>
+
+            <label class="order-pkg-option">
+              <input type="radio" name="packageType" value="carabiner" />
+              <span class="order-pkg-option__top">
+                <strong>Carabiner Saja</strong>
+              </span>
+              <span class="order-pkg-option__desc">Keychain Carabiner</span>
+              <span class="order-pkg-option__price" data-config="priceCarabiner">Rp 15.000</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pilihan Desain Lanyard & Carabiner (Menyesuaikan Paket yang Dipilih) -->
+        <div class="order-designs-row">
+          <div class="order-field" id="fieldLanyardDesign">
+            <label class="order-label" for="lanyardDesign">Desain Lanyard <span class="req">*</span></label>
+            <select class="order-select" id="lanyardDesign" name="lanyardDesign">
+              <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
+              <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
+            </select>
+          </div>
+
+          <div class="order-field" id="fieldCarabinerDesign">
+            <label class="order-label" for="carabinerDesign">Desain Carabiner <span class="req">*</span></label>
+            <select class="order-select" id="carabinerDesign" name="carabinerDesign">
+              <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
+              <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Jumlah & Metode Pembayaran -->
+        <div class="order-row-2">
+          <div class="order-field">
+            <label class="order-label" for="orderQty">Jumlah Pesanan <span class="req">*</span></label>
+            <div class="order-qty-control">
+              <button type="button" class="order-qty-btn" id="qtyMinus" aria-label="Kurangi jumlah">−</button>
+              <input type="number" class="order-input order-qty-input" id="orderQty" name="quantity" value="1" min="1"
+                max="100" required />
+              <button type="button" class="order-qty-btn" id="qtyPlus" aria-label="Tambah jumlah">+</button>
+            </div>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="paymentScheme">Opsi Pembayaran <span class="req">*</span></label>
+            <select class="order-select" id="paymentScheme" name="paymentScheme">
+              <option value="Lunas (QRIS / Transfer)">Bayar Lunas (QRIS / E-Wallet)</option>
+              <option value="DP 50% (Pelunasan saat COD)">Bayar DP 50% Dulu</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Data Diri Customer (Tanpa Perlu Buat Akun) -->
+        <div class="order-row-2">
+          <div class="order-field">
+            <label class="order-label" for="customerName">Nama Lengkap <span class="req">*</span></label>
+            <input type="text" class="order-input" id="customerName" name="customerName"
+              placeholder="Contoh: Budi Santoso" autocomplete="name" required />
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="customerPhone">Nomor HP / WhatsApp Aktif <span class="req">*</span></label>
+            <input type="tel" class="order-input" id="customerPhone" name="customerPhone"
+              placeholder="Contoh: 081234567890" autocomplete="tel" inputmode="tel" required />
+            <span class="order-hint">Wajib nomor HP/WhatsApp Indonesia yang aktif (diawali 08 atau 628).</span>
+          </div>
+        </div>
+
+        <!-- Metode Pengambilan & Catatan -->
+        <div class="order-row-2">
+          <div class="order-field">
+            <label class="order-label" for="pickupMethod">Metode Pengambilan <span class="req">*</span></label>
+            <select class="order-select" id="pickupMethod" name="pickupMethod">
+              <option value="COD Kampus Tel-U Jakarta (Gratis)">COD Kampus Tel-U Jakarta / Market Day (Gratis)</option>
+              <option value="Kirim Ekspedisi (Ongkir Menyusul)">Kirim ke Alamat (Ongkir diinfokan Admin)</option>
+            </select>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="customerNotes">Catatan / Kelas / Prodi (Opsional)</label>
+            <input type="text" class="order-input" id="customerNotes" name="customerNotes"
+              placeholder="Contoh: Ambil pas kuliah Rabu / Angkatan 2024" />
+          </div>
+        </div>
+
+        <!-- Pesan Error Validasi -->
+        <div class="order-form-alert" id="orderFormError" role="alert" hidden></div>
+
+        <!-- Footer Ringkasan Harga & Tombol Submit -->
+        <div class="order-modal__footer">
+          <div class="order-total-box">
+            <span class="order-total-label" id="orderTotalLabel">Total Pembayaran (1 item)</span>
+            <strong class="order-total-amount" id="orderTotalAmount">Rp 30.000</strong>
+            <span class="order-total-sub" id="orderTotalSub" hidden></span>
+          </div>
+
+          <button type="submit" class="btn btn--primary order-submit-btn" id="orderSubmitBtn">
+            <span class="js-submit-text">Kirim Pesanan</span>
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+              <path class="m-arrow__stem" d="M1 6h8" />
+              <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- STEP 2: RINGKASAN PESANAN & INSTRUKSI PEMBAYARAN MURNI DI WEB -->
+      <div class="order-modal__body order-success-view" id="clipsiOrderSuccess" hidden>
+        <!-- Baris Tombol Back ke Penentuan Produk (Otomatis Membatalkan & Menghapus Ringkasan Order Ini) -->
+        <div class="order-step2-nav" id="step2BackWrap">
+          <button type="button" class="order-back-btn" id="backToFormBtn">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13 8H3m0 0 4-4M3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Kembali &amp; Ubah Produk (Batalkan Ringkasan Ini)</span>
+          </button>
+        </div>
+
+        <div class="order-success-banner" id="orderStatusBanner">
+          <div class="order-success-icon" id="orderStatusIcon" aria-hidden="true">!</div>
+          <div class="order-success-banner__text">
+            <div class="order-success-banner__top">
+              <h4 id="orderStatusHeading">Pesanan Berhasil Tercatat!</h4>
+              <span class="order-status-pill" id="orderStatusPill">Status: Menunggu Pembayaran</span>
+            </div>
+            <p id="successConfirmNotice">
+              Silakan selesaikan pembayaran via QRIS / Rekening di bawah ini, lalu <strong>unggah bukti pembayaran</strong> untuk memvalidasi pesanan Anda.
+            </p>
+          </div>
+        </div>
+
+        <!-- Ringkasan Detail Pesanan -->
+        <div class="order-receipt-card">
+          <div class="order-receipt-head">
+            <div>
+              <span class="t-label muted">Kode Pesanan Anda</span>
+              <strong class="order-receipt-code" id="summaryOrderId">#CLIPSI-0000</strong>
+            </div>
+            <button type="button" class="order-copy-btn" id="copyOrderIdBtn">Salin Kode</button>
+          </div>
+
+          <dl class="order-receipt-list">
+            <div>
+              <dt>Pemesan</dt>
+              <dd id="summaryCustomer">-</dd>
+            </div>
+            <div>
+              <dt>No. WhatsApp</dt>
+              <dd id="summaryPhone">-</dd>
+            </div>
+            <div>
+              <dt>Paket &amp; Varian</dt>
+              <dd id="summaryItems">-</dd>
+            </div>
+            <div>
+              <dt>Pengambilan</dt>
+              <dd id="summaryPickup">-</dd>
+            </div>
+            <div class="order-receipt-total-row">
+              <dt id="summaryPayLabel">Nominal Transfer</dt>
+              <dd id="summaryTotalPay">Rp 30.000</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Instruksi Pembayaran (QRIS & Rekening / E-Wallet Clipsi) -->
+        <div class="order-payment-box">
+          <div class="order-payment-head">
+            <h5>1. Lakukan Pembayaran</h5>
+            <span class="badge">Cashless · QRIS</span>
+          </div>
+          <p class="order-payment-note">
+            Scan <strong>QRIS resmi Clipsi</strong> di bawah ini (mendukung semua M-Banking &amp; E-Wallet) atau transfer sesuai nominal ke nomor rekening berikut:
+          </p>
+
+          <div class="order-payment-grid">
+            <!-- Kolom QRIS -->
+            <div class="order-qris-box">
+              <span class="order-qris-title" id="paymentQrisMerchant">DINTA - MERCANT, JATIASIH</span>
+              <div class="order-qris-frame">
+                <img id="paymentQrisImg" src="assets/images/qris-clipsi.png?v=16" alt="Kode QRIS Pembayaran Clipsi" />
+                <div class="order-qris-placeholder" id="paymentQrisFallback" hidden>
+                  <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <rect x="6" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="12" y="12" width="8" height="8" fill="currentColor" />
+                    <rect x="38" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="44" y="12" width="8" height="8" fill="currentColor" />
+                    <rect x="6" y="38" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="12" y="44" width="8" height="8" fill="currentColor" />
+                    <rect x="38" y="38" width="8" height="8" fill="currentColor" />
+                    <rect x="50" y="38" width="8" height="8" fill="currentColor" />
+                    <rect x="38" y="50" width="8" height="8" fill="currentColor" />
+                    <rect x="50" y="50" width="8" height="8" fill="currentColor" />
+                  </svg>
+                  <strong>QRIS Clipsi Studio</strong>
+                  <span>Mendukung GoPay, DANA, OVO, ShopeePay &amp; M-Banking</span>
+                </div>
+              </div>
+              <a class="order-qris-download" href="assets/images/qris-clipsi.png" download="QRIS-Clipsi-Studio.jpg">
+                Unduh Gambar QRIS
+              </a>
+            </div>
+
+            <!-- Kolom Daftar Rekening / E-Wallet -->
+            <div class="order-accounts-list" id="paymentAccountsList"></div>
+          </div>
+        </div>
+
+        <!-- Kotak Validasi Input Bukti Pembayaran -->
+        <div class="order-proof-box" id="orderProofBox">
+          <div class="order-payment-head">
+            <h5>2. Unggah Bukti Pembayaran <span class="req">*</span></h5>
+            <span class="order-proof-status-tag" id="proofStatusTag">Wajib Validasi</span>
+          </div>
+          <p class="order-payment-note">
+            Unggah screenshot/foto bukti pembayaran QRIS atau transfer Anda untuk memvalidasi pesanan dan mengaktifkan cetak bukti order (PDF).
+          </p>
+
+          <div class="order-row-2">
+            <div class="order-field">
+              <label class="order-label" for="proofSenderInput">Nama Pengirim / Aplikasi Bayar <span class="req">*</span></label>
+              <input type="text" class="order-input" id="proofSenderInput"
+                placeholder="Contoh: GoPay a.n. Budi / BCA a.n. Budi" />
+            </div>
+
+            <div class="order-field">
+              <label class="order-label" for="proofFileInput">File Screenshot Bukti Bayar <span class="req">*</span></label>
+              <label class="order-upload-Zone" id="proofUploadZone" for="proofFileInput">
+                <input type="file" id="proofFileInput" accept="image/*" hidden />
+                <span class="order-upload-Zone__icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20">
+                    <path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1"
+                      fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                      stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="order-upload-Zone__text" id="proofFileName">Pilih foto bukti bayar (JPG / PNG)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Preview Gambar Bukti Pembayaran -->
+          <div class="order-proof-preview" id="proofPreviewWrap" hidden>
+            <img id="proofPreviewImg" src="" alt="Preview bukti pembayaran" />
+            <div class="order-proof-preview__meta">
+              <strong id="proofPreviewTitle">Bukti pembayaran siap dikirim</strong>
+              <span id="proofPreviewSub">Klik tombol Verifikasi Bukti Pembayaran di bawah untuk mengonfirmasi.</span>
+            </div>
+          </div>
+
+          <!-- Alert Error Validasi Bukti Pembayaran -->
+          <div class="order-form-alert" id="orderProofError" role="alert" hidden></div>
+
+          <button type="button" class="btn btn--primary order-verify-btn" id="verifyProofBtn">
+            <span class="js-verify-text">Verifikasi &amp; Kirim Bukti Pembayaran</span>
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+              <path class="m-arrow__stem" d="M1 6h8" />
+              <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Info Kunci Tombol Sebelum Bukti Pembayaran Diverifikasi -->
+        <p class="order-footer-lock-hint" id="footerLockHint">
+          Selesaikan unggah bukti bayar dan klik <strong>Verifikasi &amp; Kirim Bukti Pembayaran</strong> di atas terlebih dahulu untuk mengaktifkan tombol di bawah ini.
+        </p>
+
+        <div class="order-modal__footer order-modal__footer--done">
+          <button type="button" class="btn btn--secondary" id="orderAgainBtn" disabled>Buat Pesanan Baru</button>
+          <button type="button" class="btn btn--pdf" id="downloadPdfBtn" disabled>
+            <svg class="btn-pdf__icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M6 6V3.5A1.5 1.5 0 0 1 7.5 2h5A1.5 1.5 0 0 1 14 3.5V6m-8 8H4.5A1.5 1.5 0 0 1 3 12.5v-4A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v5.5A1.5 1.5 0 0 1 12.5 18h-5A1.5 1.5 0 0 1 6 16.5V11Z"
+                fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Cetak Bukti Order (PDF)</span>
+          </button>
+          <button type="button" class="btn btn--primary" id="finishOrderBtn" disabled>Selesai &amp; Kembali ke Web</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: CEK RIWAYAT PEMBELIAN CUSTOMER (Berdasarkan Nomor WhatsApp) -->
+      <div class="order-modal__body order-history-view" id="clipsiOrderHistory" hidden>
+        <div class="order-history-search-box">
+          <label class="order-label" for="historyPhoneInput">Masukkan Nomor HP / WhatsApp Saat Memesan <span class="req">*</span></label>
+          <p class="order-hint">
+            Lihat daftar pesanan yang pernah Anda buat beserta status pesanan terbarunya dari Admin Clipsi.
+          </p>
+          <div class="order-history-search-row">
+            <input type="tel" class="order-input" id="historyPhoneInput"
+              placeholder="Contoh: 081234567890" inputmode="tel" autocomplete="tel" />
+            <button type="button" class="btn btn--primary order-history-search-btn" id="searchHistoryBtn">
+              <span class="js-history-btn-text">Cari Pesanan</span>
+            </button>
+          </div>
+          <div class="order-form-alert" id="historyErrorBox" role="alert" hidden></div>
+        </div>
+
+        <!-- Tempat Menampilkan Hasil Riwayat Pesanan -->
+        <div class="order-history-results" id="historyResultsList">
+          <div class="order-history-empty">
+            Masukkan nomor WhatsApp Anda di atas lalu klik <strong>Cari Pesanan</strong> untuk melihat riwayat pembelian.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
        MOBILE ACTION BAR (Tampil di Layar HP < 640px, Sesuai Standar Taste-Skill)
        ===================================================================== -->
   <nav class="actionbar" aria-label="Aksi Cepat Pre-Order">
     <a class="btn btn--primary js-wa-order" href="#paket"
       data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner">
-      Pre-Order via WA
+      Pre-Order Sekarang
     </a>
     <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO" target="_blank"
       rel="noopener noreferrer">
-      Google Form PO
+      Form Pre-Order
     </a>
   </nav>
 
@@ -1235,7 +1618,7 @@
   <script type="module" src="assets/motion/motion.js"></script>
   <script type="module" src="assets/layout/layout.js"></script>
   <script type="module" src="assets/diagrams/mount.js"></script>
-  <script src="js/main.js?v=13"></script>
+  <script src="js/main.js?v=19"></script>
 </body>
 
 </html>
