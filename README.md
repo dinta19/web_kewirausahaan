@@ -125,9 +125,34 @@ Website ini sudah dilengkapi **Modal Checkout Pre-Order Langsung di Web** tanpa 
 3. Hapus kode yang ada di dalamnya, lalu *copy-paste* kode di bawah ini:
 
 ```javascript
+function saveProofToDrive(data) {
+  if (!data || !data.proofImageBase64) return "";
+  try {
+    var folderName = "Bukti Pembayaran Clipsi";
+    var folders = DriveApp.getFoldersByName(folderName);
+    var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+    var mimeType = data.proofMimeType || "image/jpeg";
+    var ext = mimeType.indexOf("png") !== -1 ? "png" : "jpg";
+    var cleanOrderId = String(data.orderId || "ORDER").replace(/[^a-zA-Z0-9_-]/g, "");
+    var cleanName = String(data.customerName || "Customer").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28);
+    var fileName = cleanOrderId + "_" + cleanName + "." + ext;
+
+    var bytes = Utilities.base64Decode(data.proofImageBase64);
+    var blob = Utilities.newBlob(bytes, mimeType, fileName);
+    var file = folder.createFile(blob);
+
+    // Buka izin lihat lewat link agar seluruh tim Clipsi bisa langsung membuka bukti dari SPS
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  } catch (err) {
+    return "Gagal simpan foto: " + err.toString();
+  }
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(15000);
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheets()[0];
@@ -148,13 +173,18 @@ function doPost(e) {
         "Skema Bayar",
         "Metode Ambil",
         "Catatan",
-        "Status Pesanan"
+        "Status Pesanan",
+        "Bukti Pembayaran"
       ]);
-      sheet.getRange(1, 1, 1, 14).setFontWeight("bold").setBackground("#f7f3ec");
+      sheet.getRange(1, 1, 1, 15).setFontWeight("bold").setBackground("#f7f3ec");
       sheet.setFrozenRows(1);
+    } else if (!sheet.getRange(1, 15).getValue()) {
+      // Tambahkan header Kolom O otomatis bila SPS sebelumnya baru memiliki 14 kolom
+      sheet.getRange(1, 15).setValue("Bukti Pembayaran").setFontWeight("bold").setBackground("#f7f3ec");
     }
 
     var data = JSON.parse(e.postData.contents);
+    var proofUrl = saveProofToDrive(data);
 
     sheet.appendRow([
       data.timestamp || new Date().toLocaleString("id-ID"),
@@ -170,11 +200,22 @@ function doPost(e) {
       data.paymentScheme || "-",
       data.pickupMethod || "-",
       data.notes || "-",
-      data.orderStatus || "Sudah Upload Bukti Pembayaran"
+      data.orderStatus || "Sudah Upload Bukti Pembayaran",
+      proofUrl ? "Lihat Bukti Bayar" : "-"
     ]);
 
+    // Ubah sel Kolom O pada baris baru menjadi link klik langsung "Lihat Bukti Bayar" (aman di semua bahasa SPS)
+    if (proofUrl && proofUrl.indexOf("http") === 0) {
+      var lastRow = sheet.getLastRow();
+      var richLink = SpreadsheetApp.newRichTextValue()
+        .setText("Lihat Bukti Bayar")
+        .setLinkUrl(proofUrl)
+        .build();
+      sheet.getRange(lastRow, 15).setRichTextValue(richLink);
+    }
+
     return ContentService
-      .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId }))
+      .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId, proofUrl: proofUrl }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService

@@ -631,10 +631,10 @@ function initDirectWebOrder() {
     const reader = new FileReader();
     reader.onload = () => {
       const rawDataUrl = String(reader.result || "");
-      // Kompres ringan agar preview & render PDF tetap cepat dan tajam
+      // Kompres ringan agar upload ke Google Drive & preview tetap cepat dan tulisan bukti transfer tetap jelas
       const img = new Image();
       img.onload = () => {
-        const maxDim = 960;
+        const maxDim = 1080;
         let w = img.naturalWidth || img.width;
         let h = img.naturalHeight || img.height;
         if (w > maxDim || h > maxDim) {
@@ -650,7 +650,7 @@ function initDirectWebOrder() {
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
-          uploadedProofDataUrl = c.toDataURL("image/jpeg", 0.88);
+          uploadedProofDataUrl = c.toDataURL("image/jpeg", 0.8);
         } else {
           uploadedProofDataUrl = rawDataUrl;
         }
@@ -702,12 +702,11 @@ function initDirectWebOrder() {
     if (currentOrder) {
       currentOrder.paymentSender = senderVal;
       currentOrder.proofFileName = uploadedProofName || "bukti-bayar.jpg";
-      currentOrder.proofDataUrl = uploadedProofDataUrl;
       currentOrder.orderStatus = "Sudah Upload Bukti Pembayaran";
       const baseNote = currentOrder.rawNotes && currentOrder.rawNotes !== "-" ? `${currentOrder.rawNotes} | ` : "";
       currentOrder.notes = `${baseNote}[Bukti Bayar: ${senderVal} - ${currentOrder.proofFileName}]`;
 
-      // Simpan ke localStorage browser customer
+      // Simpan ringkasan pesanan ke localStorage browser customer (tanpa base64 agar hemat memori)
       try {
         const savedOrders = JSON.parse(localStorage.getItem("clipsi_orders_history") || "[]");
         const existingIdx = savedOrders.findIndex((o) => o.orderId === currentOrder.orderId);
@@ -716,18 +715,28 @@ function initDirectWebOrder() {
         } else {
           savedOrders.unshift(currentOrder);
         }
-        localStorage.setItem("clipsi_orders_history", JSON.stringify(savedOrders.slice(0, 15)));
+        localStorage.setItem("clipsi_orders_history", JSON.stringify(savedOrders.slice(0, 20)));
       } catch {
         // Abaikan bila mode private memblokir localStorage
       }
 
-      // Kirim ke Google Sheets melalui Google Apps Script Webhook (tanpa mengirim base64 panjang agar ringan)
+      // Kirim data pesanan + foto bukti pembayaran terkompresi ke Google Apps Script (disimpan di Google Drive -> link tampil di SPS)
       const webhookUrl = String(CONFIG.googleSheetWebhookUrl || "").trim();
       const isWebhookConfigured =
         webhookUrl.startsWith("https://script.google.com/") && !webhookUrl.includes("ISI_URL_APPS_SCRIPT");
 
       if (isWebhookConfigured) {
-        const { proofDataUrl: _omitProofImg, ...sheetPayload } = currentOrder;
+        const commaIdx = uploadedProofDataUrl.indexOf(",");
+        const proofBase64 = commaIdx >= 0 ? uploadedProofDataUrl.slice(commaIdx + 1) : "";
+        const mimeMatch = uploadedProofDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+        const proofMimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+
+        const sheetPayload = {
+          ...currentOrder,
+          proofImageBase64: proofBase64,
+          proofMimeType
+        };
+
         try {
           await fetch(webhookUrl, {
             method: "POST",
