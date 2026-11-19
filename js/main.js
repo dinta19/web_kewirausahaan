@@ -21,14 +21,18 @@ const CONFIG = {
   // 2. SISTEM PEMESANAN WEBSITE & GOOGLE SHEETS WEBHOOK
   // Ubah orderMode menjadi "legacy" jika sewaktu-waktu ingin kembali ke sistem lama (langsung lompat ke WA / Google Form)
   orderMode: "web", // Pilihan: "web" (Form langsung di web + Google Sheets) | "legacy" (Sistem lama WA & GForm)
+  maxOrderQty: 5, // Batas maksimal pembelian per pesanan (untuk >5 item diarahkan ke Bulk Order Admin Clipsi)
   googleSheetWebhookUrl: "https://script.google.com/macros/s/AKfycbyreDTAOFx19ebt9sN-ZqhKDyUIFXyGjkXaEfSkt4sGiJFjPljad84LKJ2Qiiyv2QsqZg/exec", // <-- [GANTI] URL Web App Google Apps Script
   googleFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSeNFlDy4ZhfU9HAZ2YaCUx3r0td3nBr6Il16fIkiFWhFvYEeg/viewform?usp=dialog", // <-- [CADANGAN] Link Google Form bila orderMode = "legacy"
 
-  // 2b. INFORMASI PEMBAYARAN DI WEB (TAMPIL SETELAH CUSTOMER SUBMIT PESANAN)
+  // 2b. INFORMASI PEMBAYARAN DI WEB (QRIS DINAMIS OTOMATIS + REKENING)
   payment: {
     confirmationWindow: "1x24 jam",
     qrisMerchantName: "DINTA - MERCANT, JATIASIH",
-    qrisImage: "assets/images/qris-clipsi.png?v=16", // <-- Gambar QRIS resmi
+    qrisNmid: "ID1026535844066",
+    qrisStaticPayload:
+      "00020101021126610014COM.GO-JEK.WWW01189360091430785370320210G0785370320303UMI51440014ID.CO.QRIS.WWW0215ID10265358440660303UMI5204581253033605802ID5925dinta - mercant, JATIASIH6006BEKASI61051742462070703A0163047107",
+    qrisImage: "assets/images/qris-clipsi.png?v=16", // <-- Fallback statis bila canvas tidak tersedia
     accounts: [
       {
         bank: "DANA / GoPay / ShopeePay",
@@ -68,7 +72,7 @@ const CONFIG = {
 
   // 6. FOTO PRODUK ASLI CARABINER
   useRealCarabinerPhoto: true,
-  carabinerPhotoPath: "assets/images/carabiner-white.jpg"
+  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=21"
 };
 
 /* ============================================================================
@@ -244,6 +248,7 @@ function initDirectWebOrder() {
   const qrisMerchant = document.getElementById("paymentQrisMerchant");
   const qrisImg = document.getElementById("paymentQrisImg");
   const qrisFallback = document.getElementById("paymentQrisFallback");
+  const qrisDownloadLink = document.getElementById("paymentQrisDownload");
   const accountsList = document.getElementById("paymentAccountsList");
 
   // Elemen validasi bukti pembayaran, navigasi Back & PDF
@@ -356,6 +361,9 @@ function initDirectWebOrder() {
     });
   }
 
+  // Batas maksimal jumlah pembelian per pesanan (maksimal 5 item)
+  const MAX_ORDER_QTY = Number(CONFIG.maxOrderQty) || 5;
+
   // Update tampilan pilihan desain & kalkulasi harga saat paket/jumlah/skema bayar berubah
   const updateFormState = () => {
     const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
@@ -375,7 +383,14 @@ function initDirectWebOrder() {
       designsRow.classList.toggle("is-single-design", !(showLanyard && showCarabiner));
     }
 
-    const qty = Math.max(1, Math.min(100, Number(qtyInput?.value) || 1));
+    const rawQty = Number(qtyInput?.value) || 1;
+    const qty = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawQty)));
+    if (qtyInput && rawQty > MAX_ORDER_QTY) {
+      qtyInput.value = String(MAX_ORDER_QTY);
+    }
+    if (qtyMinus) qtyMinus.disabled = qty <= 1;
+    if (qtyPlus) qtyPlus.disabled = qty >= MAX_ORDER_QTY;
+
     const { unitPrice } = getPackageMeta(pkgVal);
     const fullTotal = unitPrice * qty;
     const isDp = String(paymentScheme?.value || "").toLowerCase().includes("dp");
@@ -402,6 +417,11 @@ function initDirectWebOrder() {
   pkgRadios.forEach((radio) => radio.addEventListener("change", updateFormState));
   paymentScheme?.addEventListener("change", updateFormState);
   qtyInput?.addEventListener("input", updateFormState);
+  qtyInput?.addEventListener("change", () => {
+    const val = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(Number(qtyInput.value) || 1)));
+    qtyInput.value = String(val);
+    updateFormState();
+  });
 
   qtyMinus?.addEventListener("click", () => {
     const cur = Number(qtyInput?.value) || 1;
@@ -413,7 +433,7 @@ function initDirectWebOrder() {
 
   qtyPlus?.addEventListener("click", () => {
     const cur = Number(qtyInput?.value) || 1;
-    if (qtyInput && cur < 100) {
+    if (qtyInput && cur < MAX_ORDER_QTY) {
       qtyInput.value = String(cur + 1);
       updateFormState();
     }
@@ -1039,10 +1059,22 @@ function initDirectWebOrder() {
 
     const cleanPhone = normalizedPhone;
 
+    const rawSubmitQty = Number(qtyInput?.value) || 1;
+    if (rawSubmitQty < 1 || rawSubmitQty > MAX_ORDER_QTY) {
+      if (errorBox) {
+        errorBox.textContent = `Maksimal pembelian adalah ${MAX_ORDER_QTY} item per pesanan. Untuk pesanan lebih dari ${MAX_ORDER_QTY} item (Bulk Order), silakan hubungi Admin Clipsi.`;
+        errorBox.hidden = false;
+      }
+      if (qtyInput) qtyInput.value = String(Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawSubmitQty))));
+      updateFormState();
+      qtyInput?.focus();
+      return;
+    }
+
     const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
     const pkgVal = selectedRadio ? selectedRadio.value : "bundling";
     const { label: packageLabel, unitPrice } = getPackageMeta(pkgVal);
-    const qty = Math.max(1, Math.min(100, Number(qtyInput?.value) || 1));
+    const qty = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawSubmitQty)));
     const fullTotal = unitPrice * qty;
     const scheme = String(paymentScheme?.value || "Lunas (QRIS / Transfer)");
     const isDp = scheme.toLowerCase().includes("dp");
@@ -1111,6 +1143,33 @@ function initDirectWebOrder() {
       summaryTotalPay.textContent = currentOrder.paymentDisplay;
     }
 
+    // Generate Kode QRIS Dinamis sesuai nominal tepat (payNow) agar otomatis terisi saat di-scan
+    if (window.ClipsiQris && CONFIG.payment?.qrisStaticPayload && qrisImg) {
+      try {
+        const dynamicQris = window.ClipsiQris.renderDynamicQrisCard({
+          staticPayload: CONFIG.payment.qrisStaticPayload,
+          amountRupiah: payNow,
+          amountFormatted: formatRupiah(payNow),
+          merchantName: CONFIG.payment.qrisMerchantName || "DINTA - MERCANT, JATIASIH",
+          nmid: CONFIG.payment.qrisNmid || "ID1026535844066",
+          orderId
+        });
+        if (dynamicQris?.dataUrl) {
+          qrisImg.hidden = false;
+          if (qrisFallback) qrisFallback.hidden = true;
+          qrisImg.src = dynamicQris.dataUrl;
+          qrisImg.alt = `QRIS Clipsi nominal ${formatRupiah(payNow)}`;
+          if (qrisDownloadLink) {
+            const cleanCode = orderId.replace(/[^a-zA-Z0-9_-]/g, "");
+            qrisDownloadLink.href = dynamicQris.dataUrl;
+            qrisDownloadLink.download = `QRIS-${cleanCode}.png`;
+          }
+        }
+      } catch (err) {
+        console.warn("Gagal render QRIS dinamis, menggunakan fallback statis:", err);
+      }
+    }
+
     // Beralih ke tampilan sukses & instruksi pembayaran QRIS (sembunyikan tab bar selama di Step 2 agar fokus bayar atau klik Back)
     if (modalTitle) modalTitle.textContent = "Ringkasan Pesanan & Pembayaran";
     if (modalTabsWrap) modalTabsWrap.hidden = true;
@@ -1124,234 +1183,257 @@ function initDirectWebOrder() {
 }
 
 /**
- * 1a-PDF. Generator Bukti Order PDF Resmi Clipsi (Tanpa Library Eksternal)
- * Menggambar bukti order resolusi tinggi (A4) lengkap dengan detail transaksi
- * serta foto bukti pembayaran, lalu mengunduhnya sebagai file .pdf asli.
+ * 1a-PDF. Generator Bukti Order PDF Berbasis Teks Asli (Tanpa Gambar / Tanpa Library Eksternal)
+ * Menghasilkan file .pdf murni berisi teks vektor (bisa diblok, disalin, dan dicetak tajam)
+ * menggunakan font standar PDF Helvetica & Helvetica-Bold ukuran A4.
  */
-async function generateAndDownloadOrderPdf(order, proofDataUrl) {
-  const width = 1240;
-  const height = 1754;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+async function generateAndDownloadOrderPdf(order) {
+  const safeOrder = order || {};
 
-  // Helper menggambar kotak bersudut membulat
-  const drawRoundRect = (x, y, w, h, r, fill, stroke, lineWidth = 2) => {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
-    }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth;
-      ctx.stroke();
-    }
-  };
+  // Bersihkan teks ke ASCII cetak aman untuk standar PDF WinAnsi Type1
+  const cleanPdfText = (input) =>
+    String(input ?? "-")
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/\u00B7/g, "|")
+      .replace(/\u2713|\u2714/g, "[OK]")
+      .replace(/[^\x20-\x7E]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "-";
 
-  // Helper membungkus teks panjang
-  const wrapText = (text, maxWidth) => {
-    const words = String(text || "-").split(/\s+/);
+  const escapePdfStr = (str) =>
+    cleanPdfText(str)
+      .replace(/\\/g, "\\\\")
+      .replace(/\(/g, "\\(")
+      .replace(/\)/g, "\\)");
+
+  // Bungkus teks panjang (termasuk nama file panjang tanpa spasi) agar rapi di dalam margin kanan
+  const wrapPdfLines = (text, maxChars = 54) => {
+    const cleaned = cleanPdfText(text);
+    const words = cleaned.split(" ");
     const lines = [];
     let current = "";
+
+    const pushLongToken = (token) => {
+      let rest = token;
+      while (rest.length > maxChars) {
+        lines.push(rest.slice(0, maxChars));
+        rest = rest.slice(maxChars);
+      }
+      return rest;
+    };
+
     words.forEach((word) => {
-      const test = current ? `${current} ${word}` : word;
-      if (ctx.measureText(test).width > maxWidth && current) {
-        lines.push(current);
-        current = word;
+      if (!current) {
+        current = word.length > maxChars ? pushLongToken(word) : word;
+      } else if (current.length + 1 + word.length <= maxChars) {
+        current += " " + word;
       } else {
-        current = test;
+        lines.push(current);
+        current = word.length > maxChars ? pushLongToken(word) : word;
       }
     });
     if (current) lines.push(current);
     return lines.length ? lines : ["-"];
   };
 
-  // 1. Latar Belakang Kertas A4
-  ctx.fillStyle = "#f7f3ec";
-  ctx.fillRect(0, 0, width, height);
+  // Format tanggal jika datang dalam format ISO dari Google Sheets
+  const formatTimestamp = (ts) => {
+    const raw = String(ts || "").trim();
+    if (!raw) return "-";
+    if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+      const parsed = new Date(raw);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+      }
+    }
+    return raw;
+  };
 
-  // 2. Banner Header Merah Telkom University
-  drawRoundRect(64, 56, width - 128, 176, 24, "#b01c22", null);
+  // Susun deskripsi varian desain secara rapi
+  const designParts = [];
+  if (safeOrder.lanyardDesign && safeOrder.lanyardDesign !== "-") {
+    designParts.push(`Lanyard: ${safeOrder.lanyardDesign}`);
+  }
+  if (safeOrder.carabinerDesign && safeOrder.carabinerDesign !== "-") {
+    designParts.push(`Carabiner: ${safeOrder.carabinerDesign}`);
+  }
+  const designSummary = designParts.length ? designParts.join(" | ") : "-";
 
-  // Ikon Ring Clipsi di Header
-  ctx.beginPath();
-  ctx.arc(132, 144, 24, 0, Math.PI * 2);
-  ctx.strokeStyle = "#f7f3ec";
-  ctx.lineWidth = 8;
-  ctx.stroke();
-
-  ctx.fillStyle = "#f7f3ec";
-  ctx.font = "bold 40px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Clipsi Studio", 176, 134);
-
-  ctx.fillStyle = "#f5d0d2";
-  ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Bukti Pre-Order Resmi · Merchandise Telkom University Jakarta", 176, 174);
-
-  // Badge Status di kanan atas Header PDF
-  const pdfStatusLabel = String(order.orderStatus || "Sudah Upload Bukti Pembayaran")
+  const cleanStatus = String(safeOrder.orderStatus || "Sudah Upload Bukti Pembayaran")
     .replace(/\s*\(Menunggu Verifikasi\)/gi, "")
-    .toUpperCase();
-  drawRoundRect(width - 480, 108, 376, 68, 34, "#ffffff", null);
-  ctx.fillStyle = "#15803d";
-  ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(`✓ ${pdfStatusLabel}`, width - 292, 150);
-  ctx.textAlign = "left";
+    .trim() || "Sudah Upload Bukti Pembayaran";
 
-  // 3. Kartu Detail Pesanan
-  drawRoundRect(64, 264, width - 128, 720, 24, "#ffffff", "#d8cfc2", 2);
+  const nominalText =
+    safeOrder.paymentDisplay ||
+    (safeOrder.amountToPayNow && safeOrder.totalPrice && safeOrder.amountToPayNow !== safeOrder.totalPrice
+      ? `${safeOrder.amountToPayNow} (Total: ${safeOrder.totalPrice})`
+      : safeOrder.amountToPayNow || safeOrder.totalPrice || "-");
 
-  // Kode Pesanan & Waktu
-  ctx.fillStyle = "#625a52";
-  ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-  ctx.fillText("KODE PESANAN", 108, 322);
-
-  ctx.fillStyle = "#b01c22";
-  ctx.font = "bold 46px system-ui, -apple-system, sans-serif";
-  ctx.fillText(order.orderId || "#CLIPSI-0000", 108, 376);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#625a52";
-  ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-  ctx.fillText("WAKTU TRANSAKSI", width - 108, 322);
-  ctx.fillStyle = "#221f1c";
-  ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText(order.timestamp || "-", width - 108, 366);
-  ctx.textAlign = "left";
-
-  // Garis pemisah
-  ctx.strokeStyle = "#e2d9cc";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(108, 408);
-  ctx.lineTo(width - 108, 408);
-  ctx.stroke();
-
-  // Tabel Baris Informasi
-  const rows = [
-    ["Nama Pemesan", order.customerName || "-"],
-    ["Nomor WhatsApp", order.customerPhone || "-"],
-    ["Paket & Varian Desain", order.itemSummary || `${order.quantity}x ${order.packageType}`],
-    ["Skema Pembayaran", order.paymentScheme || "-"],
-    ["Pengirim / Metode Bayar", order.paymentSender || "-"],
-    ["Metode Pengambilan", order.pickupMethod || "-"],
-    ["Catatan Pesanan", order.rawNotes || "-"]
-  ];
-
-  let curY = 458;
-  rows.forEach(([label, val]) => {
-    ctx.fillStyle = "#625a52";
-    ctx.font = "500 23px system-ui, -apple-system, sans-serif";
-    ctx.fillText(label, 108, curY);
-
-    ctx.fillStyle = "#221f1c";
-    ctx.font = "600 23px system-ui, -apple-system, sans-serif";
-    const lines = wrapText(val, 620);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, 480, curY + idx * 32);
-    });
-    curY += Math.max(54, lines.length * 32 + 22);
+  const printedAt = new Date().toLocaleString("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short"
   });
 
-  // Kotak Highlight Total Nominal Transfer
-  drawRoundRect(108, 868, width - 216, 86, 16, "#f7f3ec", "#b01c22", 2);
-  ctx.fillStyle = "#221f1c";
-  ctx.font = "bold 25px system-ui, -apple-system, sans-serif";
-  ctx.fillText("TOTAL NOMINAL PEMBAYARAN", 140, 920);
+  // Ukuran Kertas A4 dalam satuan point PDF (595.28 x 841.89 pt)
+  const pageW = 595.28;
+  const pageH = 841.89;
+  const marginX = 52;
+  const rightX = pageW - marginX;
+  const labelX = marginX;
+  const colonX = 196;
+  const valueX = 208;
 
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#b01c22";
-  ctx.font = "bold 32px system-ui, -apple-system, sans-serif";
-  ctx.fillText(order.paymentDisplay || order.amountToPayNow || "-", width - 140, 922);
-  ctx.textAlign = "left";
+  const ops = [];
+  const yPt = (fromTop) => (pageH - fromTop).toFixed(2);
 
-  // 4. Kotak Lampiran Foto Bukti Pembayaran
-  drawRoundRect(64, 1016, width - 128, 560, 24, "#ffffff", "#d8cfc2", 2);
-  ctx.fillStyle = "#221f1c";
-  ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText("LAMPIRAN BUKTI PEMBAYARAN", 108, 1066);
+  const addText = (text, x, fromTop, size = 10.5, bold = false, rgb = [0.133, 0.122, 0.11]) => {
+    const fontKey = bold ? "/F2" : "/F1";
+    ops.push(
+      `BT ${fontKey} ${size} Tf ${rgb[0]} ${rgb[1]} ${rgb[2]} rg 1 0 0 1 ${x.toFixed(2)} ${yPt(fromTop)} Tm (${escapePdfStr(text)}) Tj ET`
+    );
+  };
 
-  ctx.fillStyle = "#625a52";
-  ctx.font = "500 20px system-ui, -apple-system, sans-serif";
-  const cleanPdfStatus = String(order.orderStatus || "Sudah Upload Bukti Pembayaran").replace(
-    /\s*\(Menunggu Verifikasi\)/gi,
-    ""
+  const addRule = (fromTop, width = 0.7, rgb = [0.84, 0.8, 0.75]) => {
+    ops.push(
+      `q ${width} w ${rgb[0]} ${rgb[1]} ${rgb[2]} RG ${marginX.toFixed(2)} ${yPt(fromTop)} m ${rightX.toFixed(2)} ${yPt(fromTop)} l S Q`
+    );
+  };
+
+  // Palet Warna Teks (RGB 0..1)
+  const colRed = [0.69, 0.11, 0.133];    // #b01c22
+  const colInk = [0.133, 0.122, 0.11];   // #221f1c
+  const colMuted = [0.384, 0.353, 0.322]; // #625a52
+  const colGreen = [0.082, 0.502, 0.239]; // #15803d
+
+  let y = 58;
+
+  // 1. HEADER TEKS RESMI + LOGO BRAND CLIPSI (Lanyard + Carabiner di Sebelah Kiri Judul)
+  const logoMeta = window.ClipsiQris?.logoPdf || null;
+  let logoJpegBytes = null;
+  if (logoMeta?.jpegBase64) {
+    const bin = atob(logoMeta.jpegBase64);
+    logoJpegBytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) logoJpegBytes[i] = bin.charCodeAt(i);
+
+    const drawLogoW = 24;
+    const drawLogoH = Number((drawLogoW * (logoMeta.height / logoMeta.width)).toFixed(2));
+    const logoBottomY = (pageH - 94).toFixed(2);
+    ops.push(`q ${drawLogoW} 0 0 ${drawLogoH} ${marginX.toFixed(2)} ${logoBottomY} cm /ImLogo Do Q`);
+  }
+
+  const headerTextX = logoJpegBytes ? marginX + 34 : marginX;
+  addText("CLIPSI STUDIO", headerTextX, y, 18, true, colRed);
+  y += 18;
+  addText("Bukti Riwayat Pembelian & Pre-Order Resmi - Telkom University Jakarta", headerTextX, y, 10, false, colInk);
+  y += 15;
+  addText(
+    `Kelompok 5 (Minangkabau United) | Instagram: ${CONFIG.social.instagramHandle} | WA: ${CONFIG.whatsappDisplay}`,
+    headerTextX,
+    y,
+    8.5,
+    false,
+    colMuted
   );
-  ctx.fillText(`File: ${order.proofFileName || "bukti-bayar.jpg"} · Status: ${cleanPdfStatus}`, 108, 1100);
+  y += 14;
+  addRule(y, 1.6, colRed);
 
-  if (proofDataUrl) {
-    await new Promise((resolve) => {
-      const proofImg = new Image();
-      proofImg.onload = () => {
-        const boxX = 108;
-        const boxY = 1124;
-        const boxW = width - 216;
-        const boxH = 420;
-        drawRoundRect(boxX, boxY, boxW, boxH, 14, "#f7f3ec", "#e2d9cc", 1.5);
+  // 2. RINGKASAN KODE PESANAN & STATUS
+  y += 24;
+  addText("KODE PESANAN", marginX, y, 8.5, true, colMuted);
+  addText("STATUS PESANAN", 315, y, 8.5, true, colMuted);
+  y += 19;
+  addText(safeOrder.orderId || "#CLIPSI-0000", marginX, y, 16.5, true, colRed);
+  const statusLines = wrapPdfLines(cleanStatus, 32);
+  statusLines.forEach((line, idx) => {
+    addText(line, 315, y - 2 + idx * 14, 11, true, colGreen);
+  });
+  y += Math.max(17, statusLines.length * 14 + 4);
+  addText(`Waktu Transaksi : ${formatTimestamp(safeOrder.timestamp)}`, marginX, y, 9.5, false, colMuted);
+  y += 14;
+  addRule(y, 0.7);
 
-        const scale = Math.min((boxW - 32) / proofImg.width, (boxH - 32) / proofImg.height);
-        const drawW = proofImg.width * scale;
-        const drawH = proofImg.height * scale;
-        const drawX = boxX + (boxW - drawW) / 2;
-        const drawY = boxY + (boxH - drawH) / 2;
-        ctx.drawImage(proofImg, drawX, drawY, drawW, drawH);
-        resolve();
-      };
-      proofImg.onerror = () => resolve();
-      proofImg.src = proofDataUrl;
+  // Helper untuk mencetak baris key-value rapi
+  const drawSectionTitle = (title) => {
+    y += 20;
+    addText(title, marginX, y, 10, true, colRed);
+    y += 7;
+    addRule(y, 0.5, [0.9, 0.87, 0.83]);
+    y += 16;
+  };
+
+  const drawRow = (label, value, opts = {}) => {
+    const { valueBold = false, valueColor = colInk, valueSize = 10 } = opts;
+    const lines = wrapPdfLines(value, valueSize > 10.5 ? 46 : 56);
+    addText(label, labelX, y, 9.8, false, colMuted);
+    addText(":", colonX, y, 9.8, false, colMuted);
+    lines.forEach((line, idx) => {
+      addText(line, valueX, y + idx * 14, valueSize, valueBold, valueColor);
     });
-  } else {
-    drawRoundRect(108, 1124, width - 216, 420, 14, "#f7f3ec", "#e2d9cc", 1.5);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#15803d";
-    ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
-    ctx.fillText("✓ DATA PESANAN TERCATAT DI SISTEM CLIPSI", width / 2, 1318);
-    ctx.fillStyle = "#625a52";
-    ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Status: ${order.orderStatus || "Sudah Upload Bukti"}`, width / 2, 1364);
-    ctx.textAlign = "left";
-  }
+    y += Math.max(18, lines.length * 14 + 5);
+  };
 
-  // 5. Footer Bukti Order
-  ctx.fillStyle = "#625a52";
-  ctx.font = "500 20px system-ui, -apple-system, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(
-    "Simpan dokumen PDF ini sebagai bukti sah saat pengambilan COD di Kampus Telkom University Jakarta / Market Day.",
-    width / 2,
-    1636
+  // 3. DETAIL PEMESAN & PRODUK
+  drawSectionTitle("I. DETAIL PEMESAN & PESANAN");
+  drawRow("Nama Pemesan", safeOrder.customerName || "-", { valueBold: true });
+  drawRow("Nomor WhatsApp", safeOrder.customerPhone || "-");
+  drawRow("Paket Produk", safeOrder.packageType || safeOrder.itemSummary || "-", { valueBold: true });
+  drawRow("Varian Desain", designSummary);
+  drawRow("Jumlah Pesanan", `${safeOrder.quantity || 1} item`);
+  drawRow("Metode Pengambilan", safeOrder.pickupMethod || "-");
+  drawRow("Catatan Pesanan", safeOrder.rawNotes || safeOrder.notes || "-");
+
+  // 4. RINCIAN PEMBAYARAN (TEKS SAJA TANPA FOTO)
+  drawSectionTitle("II. RINCIAN PEMBAYARAN");
+  drawRow("Skema Pembayaran", safeOrder.paymentScheme || "-");
+  drawRow("Total Harga Pesanan", safeOrder.totalPrice || "-");
+  drawRow("Nominal Pembayaran", nominalText, { valueBold: true, valueColor: colRed, valueSize: 11 });
+  drawRow("Pengirim / Metode", safeOrder.paymentSender || "-");
+  drawRow("Nama File Bukti", safeOrder.proofFileName || "Tercatat di Sistem");
+  drawRow("Status Saat Ini", cleanStatus, { valueBold: true, valueColor: colGreen });
+
+  // 5. CATATAN PENGAMBILAN BARANG
+  y += 6;
+  addRule(y, 0.7);
+  drawSectionTitle("III. INFORMASI & KETENTUAN PENGAMBILAN");
+  const infoLines = [
+    "1. Dokumen ini adalah bukti pemesanan resmi (format teks PDF) dari website Clipsi Studio.",
+    "2. Harap tunjukkan Kode Pesanan di atas kepada Admin Clipsi saat pengambilan COD di Area Kampus Telkom University Jakarta / Market Day.",
+    "3. Perubahan status pesanan (seperti 'Sudah Diterima Pembeli') dapat dipantau melalui menu Cek Riwayat Pesanan menggunakan Nomor WhatsApp Anda.",
+    `4. Garansi tukar baru berlaku bila ditemukan cacat cetak/produksi vendor (${CONFIG.warrantyClaimWindow}).`
+  ];
+
+  infoLines.forEach((sentence) => {
+    const wrapped = wrapPdfLines(sentence, 86);
+    wrapped.forEach((line, idx) => {
+      addText(line, marginX, y + idx * 13.5, 9, false, colMuted);
+    });
+    y += wrapped.length * 13.5 + 5;
+  });
+
+  // 6. FOOTER DOKUMEN
+  const footerY = Math.max(y + 28, pageH - 54);
+  addRule(footerY - 14, 0.6);
+  addText(
+    "Dokumen dibuat otomatis oleh sistem pemesanan website Clipsi Studio - Telkom University Jakarta.",
+    marginX,
+    footerY,
+    8.5,
+    false,
+    colMuted
   );
-  ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#b01c22";
-  ctx.fillText(
-    `Kontak Admin Clipsi: ${CONFIG.whatsappDisplay} · Instagram: ${CONFIG.social.instagramHandle}`,
-    width / 2,
-    1672
+  addText(`Dicetak pada: ${printedAt}`, marginX, footerY + 12, 8.5, false, colMuted);
+
+  const pdfBytes = buildVectorTextPdf(
+    ops.join("\n"),
+    pageW,
+    pageH,
+    logoJpegBytes ? { bytes: logoJpegBytes, width: logoMeta.width, height: logoMeta.height } : null
   );
-
-  // 6. Konversi Canvas JPEG menjadi File Dokumen PDF (A4 595.28 x 841.89 pt)
-  const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.92);
-  const base64Data = jpegDataUrl.split(",")[1] || "";
-  const binaryStr = atob(base64Data);
-  const jpegBytes = new Uint8Array(binaryStr.length);
-  for (let i = 0; i < binaryStr.length; i++) {
-    jpegBytes[i] = binaryStr.charCodeAt(i);
-  }
-
-  const pdfBytes = buildSinglePageJpegPdf(jpegBytes, width, height);
   const blob = new Blob([pdfBytes], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
-  const cleanCode = String(order.orderId || "CLIPSI").replace(/[^a-zA-Z0-9_-]/g, "");
+  const cleanCode = String(safeOrder.orderId || "CLIPSI").replace(/[^a-zA-Z0-9_-]/g, "");
   const a = document.createElement("a");
   a.href = url;
   a.download = `Bukti-Order-${cleanCode}.pdf`;
@@ -1362,12 +1444,11 @@ async function generateAndDownloadOrderPdf(order, proofDataUrl) {
 }
 
 /**
- * Membungkus byte JPEG ke dalam kontainer dokumen PDF 1.3 standar ukuran A4
+ * Membungkus stream perintah teks & garis vektor (+ Logo Brand Opsional) ke dalam file PDF 1.4 standar (A4)
  */
-function buildSinglePageJpegPdf(jpegBytes, imgWidth, imgHeight) {
-  const pageW = 595.28;
-  const pageH = 841.89;
+function buildVectorTextPdf(contentStream, pageW = 595.28, pageH = 841.89, logoImg = null) {
   const encoder = new TextEncoder();
+  const streamBytes = encoder.encode(contentStream);
   const chunks = [];
   const offsets = [0];
   let byteLength = 0;
@@ -1383,7 +1464,7 @@ function buildSinglePageJpegPdf(jpegBytes, imgWidth, imgHeight) {
     byteLength += arr.length;
   };
 
-  pushStr("%PDF-1.3\n%\xFF\xFF\xFF\xFF\n");
+  pushStr("%PDF-1.4\n");
 
   // Object 1: Catalog
   offsets.push(byteLength);
@@ -1393,33 +1474,46 @@ function buildSinglePageJpegPdf(jpegBytes, imgWidth, imgHeight) {
   offsets.push(byteLength);
   pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
 
-  // Object 3: Page
+  // Object 3: Page (A4 + Font Helvetica & Helvetica-Bold + XObject Logo Brand jika ada)
+  const xobjPart = logoImg ? " /XObject << /ImLogo 7 0 R >>" : "";
   offsets.push(byteLength);
   pushStr(
-    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im0 4 0 R >> >> /MediaBox [0 0 ${pageW} ${pageH}] /Contents 5 0 R >>\nendobj\n`
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>${xobjPart} >> /Contents 6 0 R >>\nendobj\n`
   );
 
-  // Object 4: Image XObject (JPEG)
+  // Object 4: Font Regular (Helvetica)
   offsets.push(byteLength);
-  pushStr(
-    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgWidth} /Height ${imgHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
-  );
-  pushBytes(jpegBytes);
+  pushStr("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
+
+  // Object 5: Font Bold (Helvetica-Bold)
+  offsets.push(byteLength);
+  pushStr("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
+
+  // Object 6: Content Stream
+  offsets.push(byteLength);
+  pushStr(`6 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+  pushBytes(streamBytes);
   pushStr("\nendstream\nendobj\n");
 
-  // Object 5: Content Stream
-  const contentStream = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
-  offsets.push(byteLength);
-  pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+  // Object 7 (Opsional): Image XObject Logo Brand Clipsi
+  const totalObjs = logoImg ? 7 : 6;
+  if (logoImg) {
+    offsets.push(byteLength);
+    pushStr(
+      `7 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logoImg.width} /Height ${logoImg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoImg.bytes.length} >>\nstream\n`
+    );
+    pushBytes(logoImg.bytes);
+    pushStr("\nendstream\nendobj\n");
+  }
 
   // Xref & Trailer
   const xrefOffset = byteLength;
-  pushStr("xref\n0 6\n0000000000 65535 f \n");
-  for (let i = 1; i <= 5; i++) {
+  pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= totalObjs; i++) {
     const off = String(offsets[i]).padStart(10, "0");
     pushStr(`${off} 00000 n \n`);
   }
-  pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+  pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
 
   const output = new Uint8Array(byteLength);
   let pos = 0;

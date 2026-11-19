@@ -30,6 +30,26 @@
   border-radius: var(--r-sm);
 }
 
+/* 1a. Logo Brand Resmi Clipsi (Ikon Lanyard + Carabiner)
+   Menggantikan mark cincin bawaan di Navbar, Footer, dan Diagram Hub */
+.mark[data-mark="ring"] {
+  --mark: url("../assets/images/clipsi-mark.png?v=23") !important;
+  width: 17px;
+  height: 28px;
+}
+
+.footer .nav__logo .mark[data-mark="ring"] {
+  width: 17px !important;
+  height: 28px !important;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.clipsi-core .mark[data-mark="ring"] {
+  width: 18px;
+  height: 30px;
+}
+
 /* 1b. Navbar Responsif:
    - Laptop / Desktop (>= 768px): Floating Pill (Backdrop blur, Shrink on scroll, Modern, Hemat ruang)
    - HP / Mobile (<= 767px)     : Bottom Tab Bar ala Aplikasi Mobile */
@@ -399,8 +419,8 @@
   }
 
   .nav__logo .mark:not(.mark--initial) {
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 24px;
   }
 
   .nav__actions,
@@ -1137,8 +1157,8 @@ footer.closing > .wrap {
   }
 
   .clipsi-core .mark {
-    width: 14px;
-    height: 14px;
+    width: 12px;
+    height: 22px;
   }
 
   .clipsi-core__text strong {
@@ -1487,10 +1507,10 @@ footer.closing > .wrap {
   background: color-mix(in oklab, var(--accent) 7%, var(--bg));
 }
 
-/* 7. Showcase Katalog di Footer Close */
+/* 7. Showcase Katalog di Footer Close (2 Opsi: #01 Topographic & #02 Heritage) */
 .catalog-showcase-media {
   background: #ffffff;
-  min-height: 260px;
+  min-height: 180px;
 }
 
 .catalog-showcase-media > img {
@@ -1945,9 +1965,14 @@ body.modal-open {
     color 160ms var(--ease);
 }
 
-.order-qty-btn:hover {
+.order-qty-btn:hover:not([disabled]) {
   background: color-mix(in oklab, var(--p-accent) 12%, var(--p-surface));
   color: var(--p-accent);
+}
+
+.order-qty-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .order-qty-input {
@@ -2227,7 +2252,7 @@ body.modal-open {
 
 .order-payment-grid {
   display: grid;
-  grid-template-columns: 224px 1fr;
+  grid-template-columns: 248px 1fr;
   gap: var(--s-3);
   align-items: stretch;
 }
@@ -2254,19 +2279,20 @@ body.modal-open {
 
 .order-qris-frame {
   width: 100%;
-  min-height: 196px;
+  min-height: 224px;
   display: grid;
   place-items: center;
 }
 
 .order-qris-frame img {
-  max-width: 196px;
-  max-height: 240px;
+  max-width: 224px;
+  max-height: 300px;
   width: 100%;
   height: auto;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--line);
+  box-shadow: 0 4px 14px -6px rgb(34 31 28 / 0.14);
 }
 
 .order-qris-download {
