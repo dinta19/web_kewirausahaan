@@ -56,10 +56,10 @@ const CONFIG = {
   },
 
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
-  poCloseDate: "Segera Ditutup", // <-- [GANTI] Contoh: "25 November 2026"
+  poCloseDate: "4 Desember 2026 (Open PO 2 Minggu)", // <-- Batas akhir Open PO (2 minggu dari 20 Nov 2026)
   productionEstimate: "7–10 Hari Kerja",   // <-- [GANTI] Estimasi waktu produksi vendor
   codLocation: "Area Kampus Tel-U Jakarta & Market Day", // <-- [GANTI] Lokasi detail COD kampus
-  dpPolicy: "Bisa DP atau Langsung Lunas via QRIS",      // <-- [GANTI] Ketentuan pembayaran DP
+  dpPolicy: "Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago", // <-- Ketentuan pembayaran lunas
   warrantyClaimWindow: "Maksimal 2x24 Jam Sejak COD",    // <-- [GANTI] Batas klaim garansi tukar baru
 
   // 5. AKUN SOSIAL MEDIA RESMI TIM
