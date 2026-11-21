@@ -56,11 +56,11 @@ const CONFIG = {
   },
 
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
-  poCloseDate: "4 Desember 2026 (Open PO 2 Minggu)", // <-- Batas akhir Open PO (2 minggu dari 20 Nov 2026)
+  poCloseDate: "4 Desember 2026", // <-- Batas akhir Open PO (2 minggu dari 20 Nov 2026)
   productionEstimate: "7–10 Hari Kerja",   // <-- [GANTI] Estimasi waktu produksi vendor
   codLocation: "Area Kampus Tel-U Jakarta & Market Day", // <-- [GANTI] Lokasi detail COD kampus
   dpPolicy: "Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago", // <-- Ketentuan pembayaran lunas
-  warrantyClaimWindow: "Maksimal 2x24 Jam Sejak COD",    // <-- [GANTI] Batas klaim garansi tukar baru
+  warrantyClaimWindow: "2x24 Jam Sejak COD",    // <-- [GANTI] Batas klaim garansi tukar baru
 
   // 5. AKUN SOSIAL MEDIA RESMI TIM
   social: {
@@ -72,7 +72,7 @@ const CONFIG = {
 
   // 6. FOTO PRODUK ASLI CARABINER
   useRealCarabinerPhoto: true,
-  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=21"
+  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=26"
 };
 
 /* ============================================================================
@@ -82,6 +82,7 @@ const CONFIG = {
 document.addEventListener("DOMContentLoaded", () => {
   applySiteConfig();
   initDirectWebOrder();
+  initDesignLightbox();
   initNavbarActiveState();
   initDesignFilterTabs();
   initFaqAccordion();
@@ -160,7 +161,7 @@ function applySiteConfig() {
     }
 
     if (isWebOrderMode) {
-      link.setAttribute("href", "#order-form");
+      link.setAttribute("href", "#orderModal");
       link.removeAttribute("target");
     } else {
       link.setAttribute("href", CONFIG.googleFormUrl);
@@ -282,15 +283,134 @@ function initDirectWebOrder() {
   const finishOrderBtn = document.getElementById("finishOrderBtn");
   const orderAgainBtn = document.getElementById("orderAgainBtn");
 
+  // Elemen pemulihan pesanan yang menunggu upload bukti pembayaran
+  const pendingOrderBanner = document.getElementById("pendingOrderBanner");
+  const pendingBannerTitle = document.getElementById("pendingBannerTitle");
+  const pendingBannerSub = document.getElementById("pendingBannerSub");
+  const resumePendingFromFormBtn = document.getElementById("resumePendingFromFormBtn");
+  const discardPendingFromFormBtn = document.getElementById("discardPendingFromFormBtn");
+  const pendingOrderToast = document.getElementById("pendingOrderToast");
+  const pendingToastTitle = document.getElementById("pendingToastTitle");
+  const pendingToastSub = document.getElementById("pendingToastSub");
+  const resumePendingToastBtn = document.getElementById("resumePendingToastBtn");
+  const dismissPendingToastBtn = document.getElementById("dismissPendingToastBtn");
+
+  const PENDING_ORDER_KEY = "clipsi_pending_order";
+  const HISTORY_ORDERS_KEY = "clipsi_orders_history";
+
   // State pesanan aktif di Step 2
   let currentOrder = null;
   let uploadedProofDataUrl = "";
   let uploadedProofName = "";
   let isProofVerified = false;
+  let isToastDismissedInSession = false;
 
   // Helper konversi teks Rupiah ("Rp 30.000") ke angka (30000) dan sebaliknya
   const parseRupiah = (str) => Number(String(str || "").replace(/[^0-9]/g, "")) || 0;
   const formatRupiah = (num) => "Rp " + Math.round(num).toLocaleString("id-ID");
+
+  // Helper penyimpanan pesanan menunggu pembayaran agar tidak hilang saat reload/pindah aplikasi M-Banking
+  const getPendingOrder = () => {
+    try {
+      const raw = localStorage.getItem(PENDING_ORDER_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.orderId ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const upsertHistoryOrder = (order) => {
+    if (!order || !order.orderId) return;
+    try {
+      const savedOrders = JSON.parse(localStorage.getItem(HISTORY_ORDERS_KEY) || "[]");
+      const cleanRecord = { ...order };
+      delete cleanRecord.autoReopen;
+      const existingIdx = savedOrders.findIndex((o) => o.orderId === cleanRecord.orderId);
+      if (existingIdx >= 0) {
+        savedOrders[existingIdx] = cleanRecord;
+      } else {
+        savedOrders.unshift(cleanRecord);
+      }
+      localStorage.setItem(HISTORY_ORDERS_KEY, JSON.stringify(savedOrders.slice(0, 20)));
+    } catch {
+      // Abaikan bila mode private memblokir localStorage
+    }
+  };
+
+  const removeUnpaidFromHistory = (orderId) => {
+    if (!orderId) return;
+    try {
+      const savedOrders = JSON.parse(localStorage.getItem(HISTORY_ORDERS_KEY) || "[]");
+      const filtered = savedOrders.filter(
+        (o) => !(o.orderId === orderId && /menunggu pembayaran/i.test(String(o.orderStatus || "")))
+      );
+      localStorage.setItem(HISTORY_ORDERS_KEY, JSON.stringify(filtered));
+    } catch {
+      // Abaikan bila mode private memblokir localStorage
+    }
+  };
+
+  const updatePendingReminders = () => {
+    const pending = getPendingOrder();
+    if (!pending) {
+      if (pendingOrderBanner) pendingOrderBanner.hidden = true;
+      if (pendingOrderToast) pendingOrderToast.hidden = true;
+      return;
+    }
+
+    const totalTxt = pending.paymentDisplay || pending.amountToPayNow || pending.totalPrice || "";
+    if (pendingBannerTitle) {
+      pendingBannerTitle.textContent = `Pesanan ${pending.orderId} menunggu bukti bayar`;
+    }
+    if (pendingBannerSub) {
+      pendingBannerSub.textContent = `${pending.customerName || "Pemesan"} · ${totalTxt} — Lanjutkan unggah bukti transfer tanpa isi ulang form.`;
+    }
+    if (pendingOrderBanner) {
+      pendingOrderBanner.hidden = false;
+    }
+
+    if (pendingToastTitle) {
+      pendingToastTitle.textContent = `Pesanan ${pending.orderId} menunggu bukti bayar`;
+    }
+    if (pendingToastSub) {
+      pendingToastSub.textContent = `Nominal ${totalTxt}. Sudah bayar? Klik untuk unggah bukti.`;
+    }
+    if (pendingOrderToast) {
+      pendingOrderToast.hidden = !modal.hidden || isToastDismissedInSession;
+    }
+  };
+
+  const savePendingOrder = (order, { autoReopen = true } = {}) => {
+    if (!order || !order.orderId) return;
+    const record = {
+      ...order,
+      savedAt: order.savedAt || Date.now(),
+      autoReopen
+    };
+    try {
+      localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(record));
+    } catch {
+      // Abaikan bila mode private memblokir localStorage
+    }
+    upsertHistoryOrder(record);
+    isToastDismissedInSession = false;
+    updatePendingReminders();
+  };
+
+  const clearPendingOrder = ({ removeFromHistory = false } = {}) => {
+    const existing = getPendingOrder();
+    try {
+      localStorage.removeItem(PENDING_ORDER_KEY);
+    } catch {
+      // Abaikan bila mode private
+    }
+    if (removeFromHistory && existing?.orderId) {
+      removeUnpaidFromHistory(existing.orderId);
+    }
+    updatePendingReminders();
+  };
 
   const getPackageMeta = (pkgValue) => {
     if (pkgValue === "lanyard") {
@@ -448,16 +568,14 @@ function initDirectWebOrder() {
     tabBtnHistory?.setAttribute("aria-selected", String(isHistory));
 
     if (isHistory) {
-      // Jika sebelumnya berada di Step 2 yang belum selesai bayar, batalkan ringkasan order sementara itu
-      if (!isProofVerified) {
-        currentOrder = null;
-        resetStep2ProofState();
-      }
       if (modalTitle) modalTitle.textContent = "Cek Riwayat Pembelian";
       if (modalTabsWrap) modalTabsWrap.hidden = false;
       form.hidden = true;
       successView.hidden = true;
-      if (historyView) historyView.hidden = false;
+      if (historyView) {
+        historyView.hidden = false;
+        historyView.scrollTop = 0;
+      }
       setTimeout(() => historyPhoneInput?.focus(), 60);
     } else {
       if (historyView) historyView.hidden = true;
@@ -467,7 +585,9 @@ function initDirectWebOrder() {
         if (modalTitle) modalTitle.textContent = "Formulir Pemesanan Clipsi";
         if (modalTabsWrap) modalTabsWrap.hidden = false;
         form.hidden = false;
+        form.scrollTop = 0;
         successView.hidden = true;
+        updatePendingReminders();
       }
     }
   };
@@ -482,29 +602,26 @@ function initDirectWebOrder() {
     if (mode === "history") {
       modal.hidden = false;
       document.body.classList.add("modal-open");
+      if (pendingOrderToast) pendingOrderToast.hidden = true;
       switchModalTab("history");
       return;
-    }
-
-    // Jika membuka form baru sementara ada ringkasan yang belum dibayar, bersihkan dulu
-    if (!isProofVerified) {
-      currentOrder = null;
     }
 
     if (modalTitle) modalTitle.textContent = "Formulir Pemesanan Clipsi";
     if (modalTabsWrap) modalTabsWrap.hidden = false;
     if (historyView) historyView.hidden = true;
     form.hidden = false;
+    form.scrollTop = 0;
     successView.hidden = true;
     tabBtnOrder?.classList.add("is-active");
     tabBtnOrder?.setAttribute("aria-selected", "true");
     tabBtnHistory?.classList.remove("is-active");
     tabBtnHistory?.setAttribute("aria-selected", "false");
 
-    if (pkg) {
-      const targetRadio = pkgRadios.find((r) => r.value === pkg);
-      if (targetRadio) targetRadio.checked = true;
-    }
+    // Selalu reset pilihan paket ke Paket Bundling 2-in-1 bila tombol tidak menentukan paket spesifik
+    const targetPkg = pkg || "bundling";
+    const targetRadio = pkgRadios.find((r) => r.value === targetPkg) || pkgRadios[0];
+    if (targetRadio) targetRadio.checked = true;
 
     if (design) {
       const designOptionVal = design === "heritage" ? "#02 Heritage" : "#01 Topographic";
@@ -515,6 +632,7 @@ function initDirectWebOrder() {
     updateFormState();
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    updatePendingReminders();
 
     setTimeout(() => {
       nameInput?.focus();
@@ -522,12 +640,13 @@ function initDirectWebOrder() {
   };
 
   const closeOrderModal = () => {
-    // Bila modal ditutup saat masih di fase Ringkasan & belum bayar, otomatis batalkan order tersebut
-    if (!isProofVerified) {
-      currentOrder = null;
+    // Jika modal ditutup manual saat di Step 2 (belum upload bukti), simpan pesanan di localStorage agar tidak hilang
+    if (!isProofVerified && currentOrder) {
+      savePendingOrder(currentOrder, { autoReopen: false });
     }
     modal.hidden = true;
     document.body.classList.remove("modal-open");
+    updatePendingReminders();
   };
 
   // Tangkap klik pada semua tombol Pre-Order (.js-wa-order kecuali yang khusus chat WA, dan .js-gdrive-form)
@@ -597,16 +716,83 @@ function initDirectWebOrder() {
     }
   };
 
+  // Menampilkan Step 2 (Ringkasan + QRIS Dinamis + Upload Bukti Bayar) dari objek pesanan baru maupun pulihan
+  const openStep2WithOrder = (order, { autoOpenModal = true } = {}) => {
+    if (!order) return;
+    currentOrder = { ...order };
+    resetStep2ProofState();
+
+    const payNow = Number(currentOrder.payNowAmount) || parseRupiah(currentOrder.amountToPayNow || currentOrder.totalPrice);
+    const isDp = Boolean(currentOrder.isDp) || String(currentOrder.paymentScheme || "").toLowerCase().includes("dp");
+
+    if (summaryOrderId) summaryOrderId.textContent = currentOrder.orderId || "#CLIPSI-0000";
+    if (summaryCustomer) summaryCustomer.textContent = currentOrder.customerName || "-";
+    if (summaryPhone) summaryPhone.textContent = currentOrder.customerPhone || "-";
+    if (summaryItems) {
+      summaryItems.textContent =
+        currentOrder.itemSummary ||
+        `${currentOrder.quantity || 1}x ${currentOrder.packageType || "Paket Clipsi"}`;
+    }
+    if (summaryPickup) summaryPickup.textContent = currentOrder.pickupMethod || "-";
+    if (summaryPayLabel) {
+      summaryPayLabel.textContent = isDp ? "Nominal Transfer (DP 50%)" : "Total Nominal Transfer";
+    }
+    if (summaryTotalPay) {
+      summaryTotalPay.textContent = currentOrder.paymentDisplay || currentOrder.amountToPayNow || currentOrder.totalPrice || "-";
+    }
+
+    // Generate Kode QRIS Dinamis sesuai nominal tepat (payNow) agar otomatis terisi saat di-scan
+    if (window.ClipsiQris && CONFIG.payment?.qrisStaticPayload && qrisImg && payNow > 0) {
+      try {
+        const dynamicQris = window.ClipsiQris.renderDynamicQrisCard({
+          staticPayload: CONFIG.payment.qrisStaticPayload,
+          amountRupiah: payNow,
+          amountFormatted: formatRupiah(payNow),
+          merchantName: CONFIG.payment.qrisMerchantName || "DINTA - MERCANT, JATIASIH",
+          nmid: CONFIG.payment.qrisNmid || "ID1026535844066",
+          orderId: currentOrder.orderId
+        });
+        if (dynamicQris?.dataUrl) {
+          qrisImg.hidden = false;
+          if (qrisFallback) qrisFallback.hidden = true;
+          qrisImg.src = dynamicQris.dataUrl;
+          qrisImg.alt = `QRIS Clipsi nominal ${formatRupiah(payNow)}`;
+          if (qrisDownloadLink) {
+            const cleanCode = String(currentOrder.orderId || "CLIPSI").replace(/[^a-zA-Z0-9_-]/g, "");
+            qrisDownloadLink.href = dynamicQris.dataUrl;
+            qrisDownloadLink.download = `QRIS-${cleanCode}.png`;
+          }
+        }
+      } catch (err) {
+        console.warn("Gagal render QRIS dinamis, menggunakan fallback statis:", err);
+      }
+    }
+
+    if (modalTitle) modalTitle.textContent = "Ringkasan Pesanan & Pembayaran";
+    if (modalTabsWrap) modalTabsWrap.hidden = true;
+    form.hidden = true;
+    if (historyView) historyView.hidden = true;
+    successView.hidden = false;
+    successView.scrollTop = 0;
+
+    if (autoOpenModal) {
+      modal.hidden = false;
+      document.body.classList.add("modal-open");
+    }
+    savePendingOrder(currentOrder, { autoReopen: true });
+  };
+
   // Aksi Tombol Back di Step 2: Kembali ke penentuan produk & hapus ringkasan pesanan yang belum dibayar
   backToFormBtn?.addEventListener("click", () => {
     currentOrder = null;
+    clearPendingOrder({ removeFromHistory: true });
     resetStep2ProofState();
     if (modalTitle) modalTitle.textContent = "Formulir Pemesanan Clipsi";
     if (modalTabsWrap) modalTabsWrap.hidden = false;
     successView.hidden = true;
     if (historyView) historyView.hidden = true;
     form.hidden = false;
-    modal.querySelector(".order-modal__dialog")?.scrollTo({ top: 0, behavior: "smooth" });
+    form.scrollTop = 0;
   });
 
   // Handler saat customer memilih file gambar bukti pembayaran
@@ -706,19 +892,9 @@ function initDirectWebOrder() {
       const baseNote = currentOrder.rawNotes && currentOrder.rawNotes !== "-" ? `${currentOrder.rawNotes} | ` : "";
       currentOrder.notes = `${baseNote}[Bukti Bayar: ${senderVal} - ${currentOrder.proofFileName}]`;
 
-      // Simpan ringkasan pesanan ke localStorage browser customer (tanpa base64 agar hemat memori)
-      try {
-        const savedOrders = JSON.parse(localStorage.getItem("clipsi_orders_history") || "[]");
-        const existingIdx = savedOrders.findIndex((o) => o.orderId === currentOrder.orderId);
-        if (existingIdx >= 0) {
-          savedOrders[existingIdx] = currentOrder;
-        } else {
-          savedOrders.unshift(currentOrder);
-        }
-        localStorage.setItem("clipsi_orders_history", JSON.stringify(savedOrders.slice(0, 20)));
-      } catch {
-        // Abaikan bila mode private memblokir localStorage
-      }
+      // Simpan ringkasan pesanan terverifikasi ke localStorage & hapus status pending
+      upsertHistoryOrder(currentOrder);
+      clearPendingOrder({ removeFromHistory: false });
 
       // Kirim data pesanan + foto bukti pembayaran terkompresi ke Google Apps Script (disimpan di Google Drive -> link tampil di SPS)
       const webhookUrl = String(CONFIG.googleSheetWebhookUrl || "").trim();
@@ -847,12 +1023,29 @@ function initDirectWebOrder() {
     historyResultsList.innerHTML = orders
       .map((item, idx) => {
         const statusStr = formatOrderStatusLabel(item.orderStatus);
-        const isDoneStatus = /diterima|lunas|selesai|siap|sudah|terkirim/i.test(statusStr);
+        const isPendingPayment = /menunggu pembayaran/i.test(statusStr);
+        const isDoneStatus = !isPendingPayment && /diterima|lunas|selesai|siap|sudah|terkirim/i.test(statusStr);
         const pillClass = isDoneStatus ? "order-status-pill is-paid" : "order-status-pill";
         const itemDesc =
           item.itemSummary ||
           `${item.quantity || 1}x ${item.packageType || "Paket Clipsi"} (Lanyard: ${item.lanyardDesign || "-"}, Carabiner: ${item.carabinerDesign || "-"})`;
         const totalText = item.paymentDisplay || item.amountToPayNow || item.totalPrice || "-";
+
+        const actionBtnHtml = isPendingPayment
+          ? `
+              <button type="button" class="btn btn--primary order-history-resume-btn js-history-resume" data-history-idx="${idx}">
+                Lanjutkan Bayar &amp; Upload Bukti
+              </button>
+            `
+          : `
+              <button type="button" class="btn btn--pdf order-history-pdf-btn js-history-pdf" data-history-idx="${idx}">
+                <svg class="btn-pdf__icon" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M6 6V3.5A1.5 1.5 0 0 1 7.5 2h5A1.5 1.5 0 0 1 14 3.5V6m-8 8H4.5A1.5 1.5 0 0 1 3 12.5v-4A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v5.5A1.5 1.5 0 0 1 12.5 18h-5A1.5 1.5 0 0 1 6 16.5V11Z"
+                    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Cetak Bukti PDF</span>
+              </button>
+            `;
 
         return `
           <article class="order-history-card">
@@ -885,13 +1078,7 @@ function initDirectWebOrder() {
 
             <div class="order-history-card__foot">
               <span class="order-history-card__total">Nominal: ${totalText}</span>
-              <button type="button" class="btn btn--pdf order-history-pdf-btn js-history-pdf" data-history-idx="${idx}">
-                <svg class="btn-pdf__icon" viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M6 6V3.5A1.5 1.5 0 0 1 7.5 2h5A1.5 1.5 0 0 1 14 3.5V6m-8 8H4.5A1.5 1.5 0 0 1 3 12.5v-4A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v5.5A1.5 1.5 0 0 1 12.5 18h-5A1.5 1.5 0 0 1 6 16.5V11Z"
-                    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>Cetak Bukti PDF</span>
-              </button>
+              ${actionBtnHtml}
             </div>
           </article>
         `;
@@ -905,6 +1092,15 @@ function initDirectWebOrder() {
         if (!selectedOrder) return;
         selectedOrder.orderStatus = formatOrderStatusLabel(selectedOrder.orderStatus);
         await generateAndDownloadOrderPdf(selectedOrder, selectedOrder.proofDataUrl || "");
+      });
+    });
+
+    historyResultsList.querySelectorAll(".js-history-resume").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-history-idx"));
+        const selectedOrder = orders[idx];
+        if (!selectedOrder) return;
+        openStep2WithOrder(selectedOrder, { autoOpenModal: true });
       });
     });
   };
@@ -927,14 +1123,21 @@ function initDirectWebOrder() {
     if (searchHistoryBtn) searchHistoryBtn.disabled = true;
     if (historyBtnText) historyBtnText.textContent = "Mencari...";
 
-    // 1. Ambil riwayat dari localStorage perangkat ini
+    // 1. Ambil riwayat dari localStorage perangkat ini (termasuk pesanan yang sedang menunggu upload bukti bayar)
     let allSavedLocal = [];
     let localMatches = [];
     try {
-      allSavedLocal = JSON.parse(localStorage.getItem("clipsi_orders_history") || "[]");
+      allSavedLocal = JSON.parse(localStorage.getItem(HISTORY_ORDERS_KEY) || "[]");
       localMatches = allSavedLocal.filter((o) => normalizeIndoPhone(o.customerPhone) === normPhone);
     } catch {
       localMatches = [];
+    }
+
+    const activePending = getPendingOrder();
+    if (activePending && normalizeIndoPhone(activePending.customerPhone) === normPhone) {
+      if (!localMatches.some((o) => o.orderId === activePending.orderId)) {
+        localMatches.unshift(activePending);
+      }
     }
 
     // 2. Ambil riwayat live dari Google Sheets (dengan cache-buster agar perubahan status di SPS langsung terbaca)
@@ -1113,7 +1316,7 @@ function initDirectWebOrder() {
 
     const rawNotes = String(notesInput?.value || "-").trim() || "-";
 
-    currentOrder = {
+    const newOrder = {
       timestamp,
       orderId,
       customerName,
@@ -1125,70 +1328,57 @@ function initDirectWebOrder() {
       quantity: qty,
       totalPrice: formatRupiah(fullTotal),
       amountToPayNow: formatRupiah(payNow),
+      payNowAmount: payNow,
+      isDp,
       paymentDisplay: isDp
         ? `${formatRupiah(payNow)} (Total: ${formatRupiah(fullTotal)})`
         : formatRupiah(fullTotal),
       paymentScheme: scheme,
-      pickupMethod: String(pickupSelect?.value || "COD Kampus Tel-U Jakarta (Gratis)"),
+      pickupMethod: String(pickupSelect?.value || "COD Kampus B Telkom University Jakarta (Gratis)"),
       rawNotes,
       notes: rawNotes,
       paymentSender: "-",
       proofFileName: "-",
-      orderStatus: "Menunggu Pembayaran"
+      orderStatus: "Menunggu Pembayaran",
+      savedAt: Date.now()
     };
 
-    resetStep2ProofState();
+    openStep2WithOrder(newOrder, { autoOpenModal: false });
+  });
 
-    // Isi Ringkasan Pesanan di Step 2 (Murni di Web)
-    if (summaryOrderId) summaryOrderId.textContent = orderId;
-    if (summaryCustomer) summaryCustomer.textContent = customerName;
-    if (summaryPhone) summaryPhone.textContent = cleanPhone;
-    if (summaryItems) summaryItems.textContent = itemDesc;
-    if (summaryPickup) summaryPickup.textContent = currentOrder.pickupMethod;
-    if (summaryPayLabel) {
-      summaryPayLabel.textContent = isDp ? "Nominal Transfer (DP 50%)" : "Total Nominal Transfer";
-    }
-    if (summaryTotalPay) {
-      summaryTotalPay.textContent = currentOrder.paymentDisplay;
-    }
+  // Tombol lanjutkan / batalkan pesanan menunggu pembayaran dari banner form & toast mengambang
+  resumePendingFromFormBtn?.addEventListener("click", () => {
+    const pending = getPendingOrder();
+    if (pending) openStep2WithOrder(pending, { autoOpenModal: true });
+  });
 
-    // Generate Kode QRIS Dinamis sesuai nominal tepat (payNow) agar otomatis terisi saat di-scan
-    if (window.ClipsiQris && CONFIG.payment?.qrisStaticPayload && qrisImg) {
-      try {
-        const dynamicQris = window.ClipsiQris.renderDynamicQrisCard({
-          staticPayload: CONFIG.payment.qrisStaticPayload,
-          amountRupiah: payNow,
-          amountFormatted: formatRupiah(payNow),
-          merchantName: CONFIG.payment.qrisMerchantName || "DINTA - MERCANT, JATIASIH",
-          nmid: CONFIG.payment.qrisNmid || "ID1026535844066",
-          orderId
-        });
-        if (dynamicQris?.dataUrl) {
-          qrisImg.hidden = false;
-          if (qrisFallback) qrisFallback.hidden = true;
-          qrisImg.src = dynamicQris.dataUrl;
-          qrisImg.alt = `QRIS Clipsi nominal ${formatRupiah(payNow)}`;
-          if (qrisDownloadLink) {
-            const cleanCode = orderId.replace(/[^a-zA-Z0-9_-]/g, "");
-            qrisDownloadLink.href = dynamicQris.dataUrl;
-            qrisDownloadLink.download = `QRIS-${cleanCode}.png`;
-          }
-        }
-      } catch (err) {
-        console.warn("Gagal render QRIS dinamis, menggunakan fallback statis:", err);
-      }
-    }
+  discardPendingFromFormBtn?.addEventListener("click", () => {
+    clearPendingOrder({ removeFromHistory: true });
+  });
 
-    // Beralih ke tampilan sukses & instruksi pembayaran QRIS (sembunyikan tab bar selama di Step 2 agar fokus bayar atau klik Back)
-    if (modalTitle) modalTitle.textContent = "Ringkasan Pesanan & Pembayaran";
-    if (modalTabsWrap) modalTabsWrap.hidden = true;
-    form.hidden = true;
-    if (historyView) historyView.hidden = true;
-    successView.hidden = false;
-    modal.querySelector(".order-modal__dialog")?.scrollTo({ top: 0, behavior: "smooth" });
+  resumePendingToastBtn?.addEventListener("click", () => {
+    const pending = getPendingOrder();
+    if (pending) openStep2WithOrder(pending, { autoOpenModal: true });
+  });
+
+  dismissPendingToastBtn?.addEventListener("click", () => {
+    isToastDismissedInSession = true;
+    if (pendingOrderToast) pendingOrderToast.hidden = true;
   });
 
   updateFormState();
+
+  // Pulihkan otomatis layar QRIS & upload bukti jika browser HP reload saat pembeli pindah ke aplikasi M-Banking/E-Wallet
+  const restoredPending = getPendingOrder();
+  if (restoredPending) {
+    const ageMs = Date.now() - (Number(restoredPending.savedAt) || 0);
+    const isFreshAutoReopen = restoredPending.autoReopen === true && ageMs >= 0 && ageMs < 2 * 60 * 60 * 1000;
+    if (isFreshAutoReopen) {
+      openStep2WithOrder(restoredPending, { autoOpenModal: true });
+    } else {
+      updatePendingReminders();
+    }
+  }
 }
 
 /**
@@ -1410,7 +1600,7 @@ async function generateAndDownloadOrderPdf(order) {
     "1. Dokumen ini adalah bukti pemesanan resmi (format teks PDF) dari website Clipsi Studio.",
     "2. Harap tunjukkan Kode Pesanan di atas kepada Admin Clipsi saat pengambilan COD di Area Kampus Telkom University Jakarta / Market Day.",
     "3. Perubahan status pesanan (seperti 'Sudah Diterima Pembeli') dapat dipantau melalui menu Cek Riwayat Pesanan menggunakan Nomor WhatsApp Anda.",
-    `4. Garansi tukar baru berlaku bila ditemukan cacat cetak/produksi vendor (${CONFIG.warrantyClaimWindow}).`
+    `4. Garansi tukar baru berlaku bila ditemukan cacat cetak/produksi vendor (maksimal ${CONFIG.warrantyClaimWindow}).`
   ];
 
   infoLines.forEach((sentence) => {
@@ -2022,5 +2212,113 @@ function initTasteskillMotionFallbacks() {
     };
 
     runSmoothLoop();
+  });
+}
+
+/**
+ * 7. Lightbox / Modal Perbesar Gambar Preview Lanyard & Carabiner (#desain)
+ */
+function initDesignLightbox() {
+  const lightbox = document.getElementById("designLightbox");
+  const lightboxImg = document.getElementById("designLightboxImg");
+  const lightboxStage = document.getElementById("designLightboxStage");
+  const lightboxCaption = document.getElementById("designLightboxCaption");
+  const lightboxHint = document.getElementById("designLightboxHint");
+  const zoomToggleBtn = document.getElementById("lightboxZoomToggle");
+
+  if (!lightbox || !lightboxImg || !lightboxStage) return;
+
+  let lastTrigger = null;
+
+  const setZoomed = (zoomed) => {
+    lightboxStage.classList.toggle("is-zoomed", zoomed);
+    if (zoomToggleBtn) {
+      zoomToggleBtn.setAttribute("aria-pressed", String(zoomed));
+      zoomToggleBtn.textContent = zoomed ? "Ukuran Normal" : "Perbesar 2x";
+    }
+  };
+
+  const openLightbox = (trigger) => {
+    const src = trigger.getAttribute("data-zoom-src") || trigger.querySelector("img")?.getAttribute("src");
+    if (!src) return;
+    const caption = trigger.getAttribute("data-zoom-caption") || trigger.querySelector("img")?.getAttribute("alt") || "Preview Desain Clipsi";
+    const type = trigger.getAttribute("data-zoom-type") || "carabiner";
+    const isStrip = type === "strip";
+
+    lastTrigger = trigger;
+    lightboxStage.classList.toggle("is-strip", isStrip);
+    setZoomed(false);
+
+    lightboxImg.src = src;
+    lightboxImg.alt = caption;
+    if (lightboxCaption) lightboxCaption.textContent = caption;
+    if (lightboxHint) {
+      lightboxHint.textContent = isStrip
+        ? "Geser gambar ke kanan/kiri untuk melihat seluruh motif lanyard. Klik 'Perbesar 2x' untuk detail lebih dekat."
+        : "Klik 'Perbesar 2x' untuk melihat detail tekstur cetak carabiner lebih dekat, atau tekan ESC untuk menutup.";
+    }
+
+    lightbox.hidden = false;
+    document.body.classList.add("modal-open");
+    lightboxStage.scrollLeft = 0;
+    lightboxStage.scrollTop = 0;
+  };
+
+  const closeLightbox = () => {
+    if (lightbox.hidden) return;
+    lightbox.hidden = true;
+    lightboxImg.removeAttribute("src");
+    setZoomed(false);
+    const orderModal = document.getElementById("orderModal");
+    if (!orderModal || orderModal.hidden) {
+      document.body.classList.remove("modal-open");
+    }
+    lastTrigger?.focus();
+    lastTrigger = null;
+  };
+
+  document.querySelectorAll(".js-zoom-trigger").forEach((el) => {
+    el.addEventListener("click", () => openLightbox(el));
+    el.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openLightbox(el);
+      }
+    });
+  });
+
+  zoomToggleBtn?.addEventListener("click", () => {
+    setZoomed(!lightboxStage.classList.contains("is-zoomed"));
+  });
+
+  // Izinkan klik-tarik (drag-to-scroll) secara nyaman pada pita lanyard di desktop
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartLeft = 0;
+  lightboxStage.addEventListener("pointerdown", (e) => {
+    if (!lightboxStage.classList.contains("is-strip")) return;
+    isDragging = true;
+    dragStartX = e.clientX;
+    dragStartLeft = lightboxStage.scrollLeft;
+  });
+  lightboxStage.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    lightboxStage.scrollLeft = dragStartLeft - (e.clientX - dragStartX);
+  });
+  const endDrag = () => {
+    isDragging = false;
+  };
+  lightboxStage.addEventListener("pointerup", endDrag);
+  lightboxStage.addEventListener("pointercancel", endDrag);
+  lightboxStage.addEventListener("pointerleave", endDrag);
+
+  lightbox.querySelectorAll("[data-close-lightbox]").forEach((el) => {
+    el.addEventListener("click", closeLightbox);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !lightbox.hidden) {
+      closeLightbox();
+    }
   });
 }

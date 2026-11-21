@@ -1,6 +1,6 @@
 # Landing Page Merchandise: Lanyard + Carabiner Telkom University Jakarta
 
-Website statis satu halaman (*Single-Page Landing Page*) untuk mempromosikan dan menerima **Pre-Order (PO) Batch 1** produk **Lanyard Sublimasi + Carabiner Logam** khas **Telkom University Jakarta** oleh **Kelompok 5 (Minangkabau United)**.
+Website statis satu halaman (*Single-Page Landing Page*) untuk mempromosikan dan menerima **Pre-Order (PO) Batch 1** produk **Lanyard Sublimasi + Carabiner** khas **Telkom University Jakarta** oleh **Kelompok 5 (Minangkabau United)**.
 
 Dibangun menggunakan arsitektur **`design-taste-frontend` (`tasteskill 2.5.0`)**: sistem desain satu kesatuan (`assets/system.css`, `assets/layout/layout.css`, `assets/motion/motion.css`), ritme satu section per layar, *equal left & right edges* (`.wrap` 12 kolom), tipografi **Funnel Display + Funnel Sans**, palet **Merah Telkom (`#b01c22`) + Krem Hangat (`#f7f3ec`) + Ink (`#221f1c`)**, serta *quiet micro-interactions*.
 
@@ -66,11 +66,11 @@ Seluruh data yang perlu disesuaikan oleh tim sudah dikumpulkan di **satu objek `
 | `prices.bundlingStrike` | `"Rp 35.000"` | Harga normal jika beli terpisah (contoh: `"Rp 45.000"`) |
 | `prices.lanyardOnly` | `"Rp 20.000"` | Harga satuan Lanyard Saja (contoh: `"Rp 25.000"`) |
 | `prices.carabinerOnly` | `"Rp 15.000"` | Harga satuan Carabiner Saja (contoh: `"Rp 15.000"`) |
-| `poCloseDate` | `"Batch 1 (Segera Ditutup)"` | Tanggal penutupan PO Batch 1 (contoh: `"25 November 2026"`) |
+| `poCloseDate` | `"4 Desember 2026"` | Tanggal penutupan PO Batch 1 (Open PO 2 minggu) |
 | `productionEstimate` | `"7–10 Hari Kerja"` | Estimasi lama produksi vendor |
 | `codLocation` | `"Area Kampus Tel-U Jakarta & Market Day"` | Lokasi pengambilan COD gratis di kampus |
-| `dpPolicy` | `"Bisa DP atau Langsung Lunas via QRIS"` | Ketentuan pembayaran DP pada bagian FAQ |
-| `warrantyClaimWindow` | `"Maksimal 2x24 Jam Sejak COD"` | Batas waktu klaim garansi tukar produk baru |
+| `dpPolicy` | `"Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago"` | Ketentuan pembayaran lunas pada bagian FAQ |
+| `warrantyClaimWindow` | `"2x24 Jam Sejak COD"` | Batas waktu klaim garansi tukar produk baru |
 | `social.instagramUrl` | `"https://www.instagram.com/clipsi.studio/"` | Link profil Instagram resmi tim |
 | `social.instagramHandle` | `"@clipsi.studio"` | Username Instagram tim |
 
