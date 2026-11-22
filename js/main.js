@@ -787,12 +787,8 @@ function initDirectWebOrder() {
     currentOrder = null;
     clearPendingOrder({ removeFromHistory: true });
     resetStep2ProofState();
-    if (modalTitle) modalTitle.textContent = "Formulir Pemesanan Clipsi";
-    if (modalTabsWrap) modalTabsWrap.hidden = false;
     successView.hidden = true;
-    if (historyView) historyView.hidden = true;
-    form.hidden = false;
-    form.scrollTop = 0;
+    switchModalTab("order");
   });
 
   // Handler saat customer memilih file gambar bukti pembayaran
@@ -886,15 +882,16 @@ function initDirectWebOrder() {
     if (verifyBtnText) verifyBtnText.textContent = "Memvalidasi & Mengirim...";
 
     if (currentOrder) {
-      currentOrder.paymentSender = senderVal;
-      currentOrder.proofFileName = uploadedProofName || "bukti-bayar.jpg";
-      currentOrder.orderStatus = "Sudah Upload Bukti Pembayaran";
+      const proofFile = uploadedProofName || "bukti-bayar.jpg";
       const baseNote = currentOrder.rawNotes && currentOrder.rawNotes !== "-" ? `${currentOrder.rawNotes} | ` : "";
-      currentOrder.notes = `${baseNote}[Bukti Bayar: ${senderVal} - ${currentOrder.proofFileName}]`;
-
-      // Simpan ringkasan pesanan terverifikasi ke localStorage & hapus status pending
-      upsertHistoryOrder(currentOrder);
-      clearPendingOrder({ removeFromHistory: false });
+      const finalNotes = `${baseNote}[Bukti Bayar: ${senderVal} - ${proofFile}]`;
+      const verifiedOrderSnapshot = {
+        ...currentOrder,
+        paymentSender: senderVal,
+        proofFileName: proofFile,
+        orderStatus: "Sudah Upload Bukti Pembayaran",
+        notes: finalNotes
+      };
 
       // Kirim data pesanan + foto bukti pembayaran terkompresi ke Google Apps Script (disimpan di Google Drive -> link tampil di SPS)
       const webhookUrl = String(CONFIG.googleSheetWebhookUrl || "").trim();
@@ -908,26 +905,81 @@ function initDirectWebOrder() {
         const proofMimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
 
         const sheetPayload = {
-          ...currentOrder,
+          ...verifiedOrderSnapshot,
           proofImageBase64: proofBase64,
           proofMimeType
         };
 
-        try {
-          await fetch(webhookUrl, {
-            method: "POST",
-            mode: "no-cors",
-            headers: {
-              "Content-Type": "text/plain;charset=utf-8"
-            },
-            body: JSON.stringify(sheetPayload)
-          });
-        } catch (err) {
-          console.warn("Gagal mengirim ke webhook, pesanan tetap tersimpan lokal:", err);
+        const MAX_ATTEMPTS = 3;
+        const RETRY_DELAYS_MS = [2500, 3500];
+        let isWebhookSaved = false;
+
+        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+          if (attempt > 1 && verifyBtnText) {
+            verifyBtnText.textContent = `Server sibuk, mencoba ulang (${attempt}/${MAX_ATTEMPTS})...`;
+          }
+
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 25000);
+          try {
+            const res = await fetch(webhookUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "text/plain;charset=utf-8"
+              },
+              body: JSON.stringify(sheetPayload),
+              redirect: "follow",
+              cache: "no-store",
+              signal: controller.signal
+            });
+
+            if (res.ok) {
+              const resText = await res.text();
+              let resJson = null;
+              try {
+                resJson = JSON.parse(resText);
+              } catch {
+                resJson = null;
+              }
+              if (resJson && (resJson.ok === true || resJson.status === "success")) {
+                isWebhookSaved = true;
+                break;
+              }
+            }
+          } catch (err) {
+            console.warn(`Percobaan kirim bukti ke-${attempt} gagal:`, err);
+          } finally {
+            clearTimeout(timer);
+          }
+
+          if (attempt < MAX_ATTEMPTS) {
+            const waitMs = RETRY_DELAYS_MS[attempt - 1] || 3000;
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+          }
+        }
+
+        if (!isWebhookSaved) {
+          if (verifyProofBtn) verifyProofBtn.disabled = false;
+          if (verifyBtnText) verifyBtnText.textContent = "Coba Kirim Ulang Bukti Pembayaran";
+          if (proofErrorBox) {
+            proofErrorBox.textContent =
+              "Server sedang sibuk, silakan klik coba kirim ulang dalam beberapa detik. Data pesanan Anda tetap tersimpan aman.";
+            proofErrorBox.hidden = false;
+          }
+          proofBox?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return false;
         }
       } else {
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
+
+      // Baru tandai terverifikasi, perbarui riwayat lokal & hapus status pending setelah server mengonfirmasi berhasil
+      currentOrder.paymentSender = verifiedOrderSnapshot.paymentSender;
+      currentOrder.proofFileName = verifiedOrderSnapshot.proofFileName;
+      currentOrder.orderStatus = verifiedOrderSnapshot.orderStatus;
+      currentOrder.notes = verifiedOrderSnapshot.notes;
+      upsertHistoryOrder(currentOrder);
+      clearPendingOrder({ removeFromHistory: false });
     }
 
     isProofVerified = true;
@@ -1147,15 +1199,14 @@ function initDirectWebOrder() {
       webhookUrl.startsWith("https://script.google.com/") && !webhookUrl.includes("ISI_URL_APPS_SCRIPT");
 
     if (isWebhookConfigured) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 7000);
         const res = await fetch(`${webhookUrl}?phone=${encodeURIComponent(normPhone)}&_t=${Date.now()}`, {
           method: "GET",
           cache: "no-store",
           signal: controller.signal
         });
-        clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data?.orders)) {
@@ -1167,7 +1218,9 @@ function initDirectWebOrder() {
           }
         }
       } catch {
-        // Fallback ke localMatches bila Apps Script belum di-update dengan doGet
+        // Fallback ke localMatches bila Apps Script belum di-update dengan doGet atau sedang sibuk
+      } finally {
+        clearTimeout(timer);
       }
     }
 

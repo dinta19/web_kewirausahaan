@@ -152,7 +152,7 @@ function saveProofToDrive(data) {
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  lock.waitLock(20000);
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheets()[0];
@@ -215,11 +215,11 @@ function doPost(e) {
     }
 
     return ContentService
-      .createTextOutput(JSON.stringify({ status: "success", orderId: data.orderId, proofUrl: proofUrl }))
+      .createTextOutput(JSON.stringify({ ok: true, status: "success", orderId: data.orderId, proofUrl: proofUrl }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService
-      .createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
+      .createTextOutput(JSON.stringify({ ok: false, status: "error", message: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
