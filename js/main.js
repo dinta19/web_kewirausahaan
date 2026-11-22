@@ -56,7 +56,7 @@ const CONFIG = {
   },
 
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
-  poCloseDate: "4 Desember 2026", // <-- Batas akhir Open PO (2 minggu dari 20 Nov 2026)
+  poCloseDate: "26 November 2026", // <-- Batas akhir Open PO
   productionEstimate: "7–10 Hari Kerja",   // <-- [GANTI] Estimasi waktu produksi vendor
   codLocation: "Area Kampus Tel-U Jakarta & Market Day", // <-- [GANTI] Lokasi detail COD kampus
   dpPolicy: "Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago", // <-- Ketentuan pembayaran lunas
@@ -1387,7 +1387,7 @@ function initDirectWebOrder() {
         ? `${formatRupiah(payNow)} (Total: ${formatRupiah(fullTotal)})`
         : formatRupiah(fullTotal),
       paymentScheme: scheme,
-      pickupMethod: String(pickupSelect?.value || "COD Kampus B Telkom University Jakarta (Gratis)"),
+      pickupMethod: String(pickupSelect?.value || "COD Kampus B Telkom University Jakarta"),
       rawNotes,
       notes: rawNotes,
       paymentSender: "-",
