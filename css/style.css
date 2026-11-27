@@ -1419,18 +1419,18 @@ footer.closing>.wrap {
 
 .strip-image {
   display: block;
-  width: 100%;
-  min-width: 580px;
-  height: 26px;
-  object-fit: fill;
+  width: auto;
+  max-width: none;
+  height: 30px;
+  object-fit: contain;
 }
 
 .carabiner-design-preview {
   position: relative;
   width: 100%;
-  aspect-ratio: 1447 / 1087;
+  aspect-ratio: 1800 / 1344;
   border-radius: var(--r-md);
-  background: #2f2f2f;
+  background: #2c2c2c;
   border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
@@ -3170,7 +3170,7 @@ body.modal-open {
 .design-lightbox__stage:not(.is-strip).is-zoomed .design-lightbox__img {
   max-width: none;
   max-height: none;
-  width: 1447px;
+  width: 1800px;
   height: auto;
 }
 

@@ -72,7 +72,7 @@ const CONFIG = {
 
   // 6. FOTO PRODUK ASLI CARABINER
   useRealCarabinerPhoto: true,
-  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=26"
+  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=31"
 };
 
 /* ============================================================================
