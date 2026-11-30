@@ -125,6 +125,113 @@ Website ini sudah dilengkapi **Modal Checkout Pre-Order Langsung di Web** tanpa 
 3. Hapus kode yang ada di dalamnya, lalu *copy-paste* kode di bawah ini:
 
 ```javascript
+// ============================================================================
+// GOOGLE APPS SCRIPT — CLIPSI ORDER + STOK REAL-TIME (60 PCS: 15 PER VARIAN)
+// ============================================================================
+var DEFAULT_STOCK = {
+  lanyard_topographic: 15,
+  lanyard_heritage: 15,
+  carabiner_topographic: 15,
+  carabiner_heritage: 15
+};
+
+function getInitialStockConfig(ss) {
+  var initial = {
+    lanyard_topographic: DEFAULT_STOCK.lanyard_topographic,
+    lanyard_heritage: DEFAULT_STOCK.lanyard_heritage,
+    carabiner_topographic: DEFAULT_STOCK.carabiner_topographic,
+    carabiner_heritage: DEFAULT_STOCK.carabiner_heritage
+  };
+
+  // Opsional: jika ada tab sheet bernama "Stok" (Kolom A: key SKU, Kolom B: jumlah stok awal),
+  // angka dari sheet "Stok" akan otomatis menggantikan DEFAULT_STOCK tanpa perlu edit kode!
+  var stockSheet = ss.getSheetByName("Stok");
+  if (stockSheet && stockSheet.getLastRow() >= 2) {
+    var sRows = stockSheet.getDataRange().getValues();
+    for (var i = 1; i < sRows.length; i++) {
+      var key = String(sRows[i][0] || "").trim().toLowerCase();
+      var val = Number(sRows[i][1]);
+      if (Object.prototype.hasOwnProperty.call(initial, key) && !isNaN(val) && val >= 0) {
+        initial[key] = Math.floor(val);
+      }
+    }
+  }
+  return initial;
+}
+
+function resolveSkuKey(productType, designLabel) {
+  var d = String(designLabel || "").trim().toLowerCase();
+  if (!d || d === "-") return "";
+  if (d.indexOf("topographic") !== -1 || d.indexOf("01") !== -1) {
+    return productType + "_topographic";
+  }
+  if (d.indexOf("heritage") !== -1 || d.indexOf("02") !== -1) {
+    return productType + "_heritage";
+  }
+  return "";
+}
+
+function getSkuDisplayName(key) {
+  var map = {
+    lanyard_topographic: "Lanyard #01 Topographic",
+    lanyard_heritage: "Lanyard #02 Heritage",
+    carabiner_topographic: "Carabiner #01 Topographic",
+    carabiner_heritage: "Carabiner #02 Heritage"
+  };
+  return map[key] || key;
+}
+
+function calculateLiveStock(ss) {
+  var initial = getInitialStockConfig(ss);
+  var sold = {
+    lanyard_topographic: 0,
+    lanyard_heritage: 0,
+    carabiner_topographic: 0,
+    carabiner_heritage: 0
+  };
+
+  var orderSheet = ss.getSheets()[0];
+  var seenOrderIds = {};
+  if (orderSheet && orderSheet.getLastRow() >= 2) {
+    var rows = orderSheet.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      var row = rows[i];
+      var orderId = String(row[1] || "").trim();
+      var status = String(row[13] || "").trim();
+
+      // Lewati pesanan yang dibatalkan / ditolak / refund
+      if (/batal|cancel|refund|ditolak|invalid/i.test(status)) continue;
+
+      // Deduplikasi Kode Pesanan agar kasus double submit (misal #CLIPSI-2401) tidak mengurangi stok 2x
+      if (orderId && orderId !== "-") {
+        if (seenOrderIds[orderId]) continue;
+        seenOrderIds[orderId] = true;
+      }
+
+      var qty = Math.max(1, Math.floor(Number(row[7]) || 1));
+      var lanKey = resolveSkuKey("lanyard", row[5]);
+      var carKey = resolveSkuKey("carabiner", row[6]);
+
+      if (lanKey) sold[lanKey] += qty;
+      if (carKey) sold[carKey] += qty;
+    }
+  }
+
+  var remaining = {};
+  Object.keys(initial).forEach(function (k) {
+    remaining[k] = Math.max(0, initial[k] - sold[k]);
+  });
+
+  return {
+    ok: true,
+    status: "success",
+    updatedAt: new Date().toISOString(),
+    initial: initial,
+    sold: sold,
+    remaining: remaining
+  };
+}
+
 function saveProofToDrive(data) {
   if (!data || !data.proofImageBase64) return "";
   try {
@@ -179,22 +286,67 @@ function doPost(e) {
       sheet.getRange(1, 1, 1, 15).setFontWeight("bold").setBackground("#f7f3ec");
       sheet.setFrozenRows(1);
     } else if (!sheet.getRange(1, 15).getValue()) {
-      // Tambahkan header Kolom O otomatis bila SPS sebelumnya baru memiliki 14 kolom
       sheet.getRange(1, 15).setValue("Bukti Pembayaran").setFontWeight("bold").setBackground("#f7f3ec");
     }
 
     var data = JSON.parse(e.postData.contents);
+    var incomingOrderId = String(data.orderId || "").trim();
+
+    // 1. Cegah baris duplikat jika koneksi retry mengirim Kode Pesanan yang sama 2x
+    if (incomingOrderId && incomingOrderId !== "-" && sheet.getLastRow() >= 2) {
+      var existingIds = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues();
+      for (var r = 0; r < existingIds.length; r++) {
+        if (String(existingIds[r][0] || "").trim() === incomingOrderId) {
+          return ContentService
+            .createTextOutput(JSON.stringify({
+              ok: true,
+              status: "success",
+              duplicate: true,
+              orderId: incomingOrderId,
+              stock: calculateLiveStock(ss)
+            }))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+    }
+
+    // 2. Validasi stok real-time di dalam lock agar tidak terjadi oversell
+    var qty = Math.max(1, Math.floor(Number(data.quantity) || 1));
+    var reqLanKey = resolveSkuKey("lanyard", data.lanyardDesign);
+    var reqCarKey = resolveSkuKey("carabiner", data.carabinerDesign);
+    var stockNow = calculateLiveStock(ss);
+
+    var shortages = [];
+    if (reqLanKey && stockNow.remaining[reqLanKey] < qty) {
+      shortages.push(getSkuDisplayName(reqLanKey) + " (tersisa " + stockNow.remaining[reqLanKey] + " pcs)");
+    }
+    if (reqCarKey && stockNow.remaining[reqCarKey] < qty) {
+      shortages.push(getSkuDisplayName(reqCarKey) + " (tersisa " + stockNow.remaining[reqCarKey] + " pcs)");
+    }
+
+    if (shortages.length > 0) {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          ok: false,
+          status: "out_of_stock",
+          code: "OUT_OF_STOCK",
+          message: "Maaf, stok tidak mencukupi untuk " + shortages.join(" & ") + ".",
+          stock: stockNow
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     var proofUrl = saveProofToDrive(data);
 
     sheet.appendRow([
       data.timestamp || new Date().toLocaleString("id-ID"),
-      data.orderId || "-",
+      incomingOrderId || "-",
       data.customerName || "-",
       "'" + (data.customerPhone || "-"), // Tanda kutip menjaga angka 0 di depan nomor HP
       data.packageType || "-",
       data.lanyardDesign || "-",
       data.carabinerDesign || "-",
-      Number(data.quantity) || 1,
+      qty,
       data.totalPrice || "-",
       data.amountToPayNow || "-",
       data.paymentScheme || "-",
@@ -204,7 +356,6 @@ function doPost(e) {
       proofUrl ? "Lihat Bukti Bayar" : "-"
     ]);
 
-    // Ubah sel Kolom O pada baris baru menjadi link klik langsung "Lihat Bukti Bayar" (aman di semua bahasa SPS)
     if (proofUrl && proofUrl.indexOf("http") === 0) {
       var lastRow = sheet.getLastRow();
       var richLink = SpreadsheetApp.newRichTextValue()
@@ -215,7 +366,13 @@ function doPost(e) {
     }
 
     return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, status: "success", orderId: data.orderId, proofUrl: proofUrl }))
+      .createTextOutput(JSON.stringify({
+        ok: true,
+        status: "success",
+        orderId: incomingOrderId,
+        proofUrl: proofUrl,
+        stock: calculateLiveStock(ss)
+      }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService
@@ -234,6 +391,17 @@ function normalizePhone(phone) {
 }
 
 function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var action = e && e.parameter ? String(e.parameter.action || "").trim().toLowerCase() : "";
+
+  // Endpoint 1: Cek Stok Real-Time (?action=stock)
+  if (action === "stock") {
+    return ContentService
+      .createTextOutput(JSON.stringify(calculateLiveStock(ss)))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // Endpoint 2: Cek Riwayat Pesanan (?phone=08xxx)
   var phoneQuery = normalizePhone(e && e.parameter ? e.parameter.phone : "");
   if (!phoneQuery || phoneQuery.length < 9) {
     return ContentService
@@ -241,7 +409,6 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheets()[0];
   var rows = sheet.getDataRange().getValues();
   var results = [];

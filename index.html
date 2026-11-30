@@ -72,7 +72,7 @@
   </style>
 
   <!-- Stylesheet Kustomisasi Komponen Proyek -->
-  <link rel="stylesheet" href="css/style.css?v=31" />
+  <link rel="stylesheet" href="css/style.css?v=32" />
   <script src="assets/backgrounds/backgrounds.js"></script>
 </head>
 
@@ -566,12 +566,18 @@
               </div>
             </div>
 
+            <div class="design-stock-row" data-stock-design="topographic" aria-live="polite">
+              <span class="stock-pill is-loading" data-stock-sku="lanyard_topographic">Lanyard: memuat stok...</span>
+              <span class="stock-pill is-loading" data-stock-sku="carabiner_topographic">Carabiner: memuat stok...</span>
+            </div>
+
             <div class="btn-row">
               <a class="btn btn--primary js-wa-order" href="#paket"
                 data-order-pkg="bundling"
                 data-order-design="topographic"
+                data-stock-cta="design-topographic"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #01 TOPOGRAPHIC.">
-                Pilih #01 Topographic
+                <span class="js-stock-cta-label">Pilih #01 Topographic</span>
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                   <path class="m-arrow__stem" d="M1 6h8" />
                   <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -645,12 +651,18 @@
               </div>
             </div>
 
+            <div class="design-stock-row" data-stock-design="heritage" aria-live="polite">
+              <span class="stock-pill is-loading" data-stock-sku="lanyard_heritage">Lanyard: memuat stok...</span>
+              <span class="stock-pill is-loading" data-stock-sku="carabiner_heritage">Carabiner: memuat stok...</span>
+            </div>
+
             <div class="btn-row">
               <a class="btn btn--primary js-wa-order" href="#paket"
                 data-order-pkg="bundling"
                 data-order-design="heritage"
+                data-stock-cta="design-heritage"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #02 HERITAGE.">
-                Pilih #02 Heritage
+                <span class="js-stock-cta-label">Pilih #02 Heritage</span>
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                   <path class="m-arrow__stem" d="M1 6h8" />
                   <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -684,7 +696,7 @@
 
         <div class="grid">
           <!-- KARTU 1: PAKET BUNDLING (PALING HEMAT / BEST VALUE) -->
-          <article class="card card--plan is-featured span-4">
+          <article class="card card--plan is-featured span-4" data-pkg-card="bundling">
             <div class="package-media m-zoom">
               <img src="assets/images/bundle-2in1.jpg?v=31"
                 alt="Paket Bundling Lanyard dan Carabiner Telkom University Jakarta" width="1896" height="1272"
@@ -697,10 +709,14 @@
               <span class="t-stat" data-config="priceBundling">Rp 30.000</span>
               <span class="t-small muted">/ paket</span>
             </div>
+            <div class="pkg-stock-box" data-stock-pkg="bundling" aria-live="polite">
+              <span class="stock-pill is-loading" data-stock-summary="bundling">Memuat stok live...</span>
+            </div>
             <a class="btn btn--primary js-wa-order" href="#cara-pesan"
               data-order-pkg="bundling"
+              data-stock-cta="pkg-bundling"
               data-wa-message="Halo Admin! Saya mau Pre-Order *Paket Bundling (Lanyard + Carabiner)*. Pilihan desain saya: #01 Topographic / #02 Heritage.">
-              Pre-Order Paket Bundling
+              <span class="js-stock-cta-label">Pre-Order Paket Bundling</span>
               <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path class="m-arrow__stem" d="M1 6h8" />
                 <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -715,7 +731,7 @@
           </article>
 
           <!-- KARTU 2: LANYARD SAJA -->
-          <article class="card card--plan span-4">
+          <article class="card card--plan span-4" data-pkg-card="lanyard">
             <div class="package-media m-zoom">
               <img src="assets/images/bundle.png?v=31" alt="Foto Produk Lanyard 2 Sisi #01 Topographic &amp; #02 Heritage Telkom University Jakarta" width="1560"
                 height="1344" loading="lazy" class="package-img package-img--contain js-img-fallback"
@@ -727,10 +743,15 @@
               <span class="t-stat" data-config="priceLanyard">Rp 20.000</span>
               <span class="t-small muted">/ pcs</span>
             </div>
+            <div class="pkg-stock-box" data-stock-pkg="lanyard" aria-live="polite">
+              <span class="stock-pill is-loading" data-stock-sku="lanyard_topographic">#01 Topographic: ...</span>
+              <span class="stock-pill is-loading" data-stock-sku="lanyard_heritage">#02 Heritage: ...</span>
+            </div>
             <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
               data-order-pkg="lanyard"
+              data-stock-cta="pkg-lanyard"
               data-wa-message="Halo Admin! Saya mau Pre-Order paket *Lanyard Saja*.">
-              Pesan Lanyard Saja
+              <span class="js-stock-cta-label">Pesan Lanyard Saja</span>
             </a>
             <ul class="checks">
               <li>Bebas pilih varian desain #01 Topographic atau #02 Heritage</li>
@@ -741,7 +762,7 @@
           </article>
 
           <!-- KARTU 3: CARABINER SAJA (2 Opsi Desain: #01 Topographic & #02 Heritage) -->
-          <article class="card card--plan span-4">
+          <article class="card card--plan span-4" data-pkg-card="carabiner">
             <div class="package-media m-zoom">
               <img src="assets/images/carabiner-white.jpg?v=31"
                 alt="Foto Produk Carabiner #01 Topographic &amp; #02 Heritage Telkom University Jakarta" width="1600"
@@ -754,10 +775,15 @@
               <span class="t-stat" data-config="priceCarabiner">Rp 15.000</span>
               <span class="t-small muted">/ pcs</span>
             </div>
+            <div class="pkg-stock-box" data-stock-pkg="carabiner" aria-live="polite">
+              <span class="stock-pill is-loading" data-stock-sku="carabiner_topographic">#01 Topographic: ...</span>
+              <span class="stock-pill is-loading" data-stock-sku="carabiner_heritage">#02 Heritage: ...</span>
+            </div>
             <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
               data-order-pkg="carabiner"
+              data-stock-cta="pkg-carabiner"
               data-wa-message="Halo Admin Clipsi! Saya mau Pre-Order paket *Carabiner Saja*. Pilihan desain carabiner saya: #01 Topographic / #02 Heritage.">
-              Pesan Carabiner Saja
+              <span class="js-stock-cta-label">Pesan Carabiner Saja</span>
             </a>
             <ul class="checks">
               <li>Bebas pilih 2 opsi desain: #01 Topographic atau #02 Heritage</li>
@@ -1326,34 +1352,42 @@
         </div>
         <!-- Pilihan Paket -->
         <div class="order-field">
-          <label class="order-label">1. Pilih Paket Produk <span class="req">*</span></label>
+          <div class="order-label-row">
+            <label class="order-label">1. Pilih Paket Produk <span class="req">*</span></label>
+            <span class="order-live-stock-badge" id="modalLiveStockStatus">Stok Live: memuat...</span>
+          </div>
           <div class="order-pkg-grid" role="radiogroup" aria-label="Pilihan Paket Produk">
-            <label class="order-pkg-option is-selected">
+            <label class="order-pkg-option is-selected" data-modal-pkg="bundling">
               <input type="radio" name="packageType" value="bundling" checked />
               <span class="order-pkg-option__top">
                 <strong>Paket Bundling 2-in-1</strong>
-                <span class="order-pkg-badge">Hemat</span>
+                <span class="order-pkg-badge" data-modal-pkg-badge="bundling">Hemat</span>
               </span>
               <span class="order-pkg-option__desc">Lanyard + Carabiner</span>
               <span class="order-pkg-option__price" data-config="priceBundling">Rp 30.000</span>
+              <span class="order-pkg-option__stock" data-modal-pkg-stock="bundling">Memuat stok...</span>
             </label>
 
-            <label class="order-pkg-option">
+            <label class="order-pkg-option" data-modal-pkg="lanyard">
               <input type="radio" name="packageType" value="lanyard" />
               <span class="order-pkg-option__top">
                 <strong>Lanyard Saja</strong>
+                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="lanyard" hidden>Habis</span>
               </span>
               <span class="order-pkg-option__desc">Tali Lanyard 2 Sisi</span>
               <span class="order-pkg-option__price" data-config="priceLanyard">Rp 20.000</span>
+              <span class="order-pkg-option__stock" data-modal-pkg-stock="lanyard">Memuat stok...</span>
             </label>
 
-            <label class="order-pkg-option">
+            <label class="order-pkg-option" data-modal-pkg="carabiner">
               <input type="radio" name="packageType" value="carabiner" />
               <span class="order-pkg-option__top">
                 <strong>Carabiner Saja</strong>
+                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="carabiner" hidden>Habis</span>
               </span>
               <span class="order-pkg-option__desc">Keychain Carabiner</span>
               <span class="order-pkg-option__price" data-config="priceCarabiner">Rp 15.000</span>
+              <span class="order-pkg-option__stock" data-modal-pkg-stock="carabiner">Memuat stok...</span>
             </label>
           </div>
         </div>
@@ -1366,6 +1400,7 @@
               <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
               <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
             </select>
+            <span class="order-stock-hint" id="lanyardStockHint"></span>
           </div>
 
           <div class="order-field" id="fieldCarabinerDesign">
@@ -1374,20 +1409,21 @@
               <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
               <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
             </select>
+            <span class="order-stock-hint" id="carabinerStockHint"></span>
           </div>
         </div>
 
         <!-- Jumlah & Metode Pembayaran -->
         <div class="order-row-2">
           <div class="order-field">
-            <label class="order-label" for="orderQty">Jumlah Pesanan (Maks. 5) <span class="req">*</span></label>
+            <label class="order-label" for="orderQty" id="orderQtyLabel">Jumlah Pesanan (Maks. 5) <span class="req">*</span></label>
             <div class="order-qty-control">
               <button type="button" class="order-qty-btn" id="qtyMinus" aria-label="Kurangi jumlah">−</button>
               <input type="number" class="order-input order-qty-input" id="orderQty" name="quantity" value="1" min="1"
                 max="5" required />
               <button type="button" class="order-qty-btn" id="qtyPlus" aria-label="Tambah jumlah">+</button>
             </div>
-            <span class="order-hint">Batas maksimal 5 item per pesanan (lebih dari 5, hubungi Admin Clipsi).</span>
+            <span class="order-hint" id="orderQtyHint">Batas maksimal 5 item per pesanan (lebih dari 5, hubungi Admin Clipsi).</span>
           </div>
 
           <div class="order-field">
@@ -1719,7 +1755,7 @@
   <script type="module" src="assets/layout/layout.js"></script>
   <script type="module" src="assets/diagrams/mount.js"></script>
   <script src="js/qris-dynamic.js?v=23"></script>
-  <script src="js/main.js?v=32"></script>
+  <script src="js/main.js?v=35"></script>
 </body>
 
 </html>

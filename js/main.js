@@ -72,7 +72,20 @@ const CONFIG = {
 
   // 6. FOTO PRODUK ASLI CARABINER
   useRealCarabinerPhoto: true,
-  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=31"
+  carabinerPhotoPath: "assets/images/carabiner-white.jpg?v=31",
+
+  // 7. MANAJEMEN STOK REAL-TIME (Total 60 pcs: 15 pcs per warna per produk)
+  stock: {
+    enabled: true,
+    lowStockThreshold: 3, // Tampilkan indikator "Hampir Habis" saat sisa <= 3 pcs
+    refreshTtlMs: 15000,  // Cache ringan 15 detik; tetap refresh live saat buka modal & sebelum checkout
+    initial: {
+      lanyard_topographic: 15,
+      lanyard_heritage: 15,
+      carabiner_topographic: 15,
+      carabiner_heritage: 15
+    }
+  }
 };
 
 /* ============================================================================
@@ -219,6 +232,11 @@ function initDirectWebOrder() {
   const qtyInput = document.getElementById("orderQty");
   const qtyMinus = document.getElementById("qtyMinus");
   const qtyPlus = document.getElementById("qtyPlus");
+  const qtyLabelEl = document.getElementById("orderQtyLabel");
+  const qtyHintEl = document.getElementById("orderQtyHint");
+  const modalLiveStockStatus = document.getElementById("modalLiveStockStatus");
+  const lanyardStockHint = document.getElementById("lanyardStockHint");
+  const carabinerStockHint = document.getElementById("carabinerStockHint");
   const paymentScheme = document.getElementById("paymentScheme");
   const nameInput = document.getElementById("customerName");
   const phoneInput = document.getElementById("customerPhone");
@@ -484,6 +502,457 @@ function initDirectWebOrder() {
   // Batas maksimal jumlah pembelian per pesanan (maksimal 5 item)
   const MAX_ORDER_QTY = Number(CONFIG.maxOrderQty) || 5;
 
+  // ==========================================================================
+  // MANAJEMEN STOK REAL-TIME (Sinkron Otomatis dengan Google Sheets via Apps Script)
+  // ==========================================================================
+  const STOCK_CFG = CONFIG.stock || {};
+  const STOCK_ENABLED = STOCK_CFG.enabled !== false;
+  const LOW_STOCK_THRESHOLD = Number(STOCK_CFG.lowStockThreshold) || 3;
+  const STOCK_TTL_MS = Number(STOCK_CFG.refreshTtlMs) || 15000;
+  const DEFAULT_INITIAL_STOCK = {
+    lanyard_topographic: Number(STOCK_CFG.initial?.lanyard_topographic ?? 15),
+    lanyard_heritage: Number(STOCK_CFG.initial?.lanyard_heritage ?? 15),
+    carabiner_topographic: Number(STOCK_CFG.initial?.carabiner_topographic ?? 15),
+    carabiner_heritage: Number(STOCK_CFG.initial?.carabiner_heritage ?? 15)
+  };
+
+  const STOCK_CACHE_KEY = "clipsi_live_stock_cache";
+  const STOCK_CACHE_MAX_AGE_MS = 10 * 60 * 1000; // Tampilkan cache terakhir instan (<10 mnt) sambil refresh live di background
+
+  const stockState = {
+    status: STOCK_ENABLED ? "loading" : "disabled", // "loading" | "ready" | "fallback" | "disabled"
+    isSynced: false,
+    initial: { ...DEFAULT_INITIAL_STOCK },
+    remaining: { ...DEFAULT_INITIAL_STOCK },
+    updatedAt: null,
+    lastFetchedAt: 0
+  };
+  let inFlightStockPromise = null;
+
+  const loadCachedStock = () => {
+    if (!STOCK_ENABLED) return false;
+    try {
+      const raw = localStorage.getItem(STOCK_CACHE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.remaining || !parsed.savedAt) return false;
+      if (Date.now() - Number(parsed.savedAt) > STOCK_CACHE_MAX_AGE_MS) return false;
+      const keys = ["lanyard_topographic", "lanyard_heritage", "carabiner_topographic", "carabiner_heritage"];
+      if (!keys.every((k) => typeof parsed.remaining[k] === "number" && !Number.isNaN(parsed.remaining[k]))) {
+        return false;
+      }
+      keys.forEach((k) => {
+        stockState.remaining[k] = Math.max(0, Math.floor(parsed.remaining[k]));
+        if (parsed.initial && typeof parsed.initial[k] === "number") {
+          stockState.initial[k] = Math.max(0, Math.floor(parsed.initial[k]));
+        }
+      });
+      stockState.status = "ready";
+      stockState.isSynced = true;
+      stockState.updatedAt = parsed.updatedAt || null;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const saveCachedStock = () => {
+    try {
+      localStorage.setItem(
+        STOCK_CACHE_KEY,
+        JSON.stringify({
+          initial: stockState.initial,
+          remaining: stockState.remaining,
+          updatedAt: stockState.updatedAt,
+          savedAt: Date.now()
+        })
+      );
+    } catch {
+      // Abaikan bila mode private memblokir localStorage
+    }
+  };
+
+  const resolveSkuKey = (productType, designLabel) => {
+    const d = String(designLabel || "").trim().toLowerCase();
+    if (!d || d === "-") return "";
+    if (d.includes("heritage") || d.includes("02")) return `${productType}_heritage`;
+    if (d.includes("topographic") || d.includes("01")) return `${productType}_topographic`;
+    return "";
+  };
+
+  const getSkuLabel = (skuKey) => {
+    const map = {
+      lanyard_topographic: "Lanyard #01 Topographic",
+      lanyard_heritage: "Lanyard #02 Heritage",
+      carabiner_topographic: "Carabiner #01 Topographic",
+      carabiner_heritage: "Carabiner #02 Heritage"
+    };
+    return map[skuKey] || skuKey;
+  };
+
+  const getRemainingStock = (skuKey) => {
+    if (!skuKey || !Object.prototype.hasOwnProperty.call(stockState.remaining, skuKey)) return 0;
+    return Math.max(0, Math.floor(Number(stockState.remaining[skuKey]) || 0));
+  };
+
+  const getStockSummary = () => {
+    const lanTopo = getRemainingStock("lanyard_topographic");
+    const lanHeri = getRemainingStock("lanyard_heritage");
+    const carTopo = getRemainingStock("carabiner_topographic");
+    const carHeri = getRemainingStock("carabiner_heritage");
+    const totalLanyard = lanTopo + lanHeri;
+    const totalCarabiner = carTopo + carHeri;
+    const maxBundling = Math.min(totalLanyard, totalCarabiner);
+    return {
+      lanTopo,
+      lanHeri,
+      carTopo,
+      carHeri,
+      totalLanyard,
+      totalCarabiner,
+      maxBundling,
+      totalAll: totalLanyard + totalCarabiner,
+      bundlingAvailable: maxBundling > 0,
+      lanyardAvailable: totalLanyard > 0,
+      carabinerAvailable: totalCarabiner > 0
+    };
+  };
+
+  const getAvailableForSelection = (pkgVal, lanyardVal, carabinerVal) => {
+    if (!STOCK_ENABLED || !stockState.isSynced) return MAX_ORDER_QTY;
+    if (pkgVal === "lanyard") {
+      return getRemainingStock(resolveSkuKey("lanyard", lanyardVal));
+    }
+    if (pkgVal === "carabiner") {
+      return getRemainingStock(resolveSkuKey("carabiner", carabinerVal));
+    }
+    const lanRem = getRemainingStock(resolveSkuKey("lanyard", lanyardVal));
+    const carRem = getRemainingStock(resolveSkuKey("carabiner", carabinerVal));
+    return Math.min(lanRem, carRem);
+  };
+
+  const setPillVisual = (el, text, mode) => {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("is-loading", "is-low", "is-out");
+    if (mode === "loading" || mode === "low" || mode === "out") {
+      el.classList.add(`is-${mode}`);
+    }
+  };
+
+  const setCtaAvailability = (selector, isAvailable, defaultLabel, soldOutLabel = "Stok Habis") => {
+    document.querySelectorAll(selector).forEach((btn) => {
+      if (!btn.dataset.defaultCtaLabel) {
+        const labelNode = btn.querySelector(".js-stock-cta-label");
+        btn.dataset.defaultCtaLabel = (labelNode ? labelNode.textContent : btn.textContent || defaultLabel).trim();
+      }
+      const targetLabel = isAvailable ? btn.dataset.defaultCtaLabel || defaultLabel : soldOutLabel;
+      const labelNode = btn.querySelector(".js-stock-cta-label");
+      if (labelNode) {
+        labelNode.textContent = targetLabel;
+      } else {
+        btn.textContent = targetLabel;
+      }
+      btn.classList.toggle("is-sold-out", !isAvailable);
+      btn.setAttribute("aria-disabled", String(!isAvailable));
+    });
+  };
+
+  const syncSelectWithStock = (selectEl, productType, hintEl) => {
+    if (!selectEl) return;
+    const baseLabels = {
+      "#01 Topographic": "#01 Topographic (Hitam-Putih)",
+      "#02 Heritage": "#02 Heritage (Merah-Krem)"
+    };
+
+    const options = Array.from(selectEl.options);
+    options.forEach((opt) => {
+      const base = baseLabels[opt.value] || opt.value;
+      const skuKey = resolveSkuKey(productType, opt.value);
+      if (!STOCK_ENABLED || !stockState.isSynced) {
+        opt.textContent = base;
+        opt.disabled = false;
+        return;
+      }
+      const rem = getRemainingStock(skuKey);
+      if (rem <= 0) {
+        opt.textContent = `${base} — HABIS`;
+        opt.disabled = true;
+      } else if (rem <= LOW_STOCK_THRESHOLD) {
+        opt.textContent = `${base} — Sisa ${rem} (Hampir Habis)`;
+        opt.disabled = false;
+      } else {
+        opt.textContent = `${base} — Sisa ${rem}`;
+        opt.disabled = false;
+      }
+    });
+
+    // Bila opsi yang sedang terpilih habis, otomatis pindah ke varian lain yang masih tersedia
+    const selectedOpt = options.find((o) => o.value === selectEl.value);
+    if (selectedOpt && selectedOpt.disabled) {
+      const firstAvail = options.find((o) => !o.disabled);
+      if (firstAvail) {
+        selectEl.value = firstAvail.value;
+      }
+    }
+
+    if (hintEl) {
+      hintEl.classList.remove("is-low", "is-out");
+      if (!STOCK_ENABLED || stockState.status === "fallback") {
+        hintEl.textContent = "";
+      } else if (!stockState.isSynced) {
+        hintEl.textContent = "Memuat sisa stok...";
+      } else {
+        const activeKey = resolveSkuKey(productType, selectEl.value);
+        const rem = getRemainingStock(activeKey);
+        if (rem <= 0) {
+          hintEl.textContent = "Stok varian ini habis.";
+          hintEl.classList.add("is-out");
+        } else if (rem <= LOW_STOCK_THRESHOLD) {
+          hintEl.textContent = `Hampir habis — tersisa ${rem} pcs`;
+          hintEl.classList.add("is-low");
+        } else {
+          hintEl.textContent = `Tersedia — sisa ${rem} pcs`;
+        }
+      }
+    }
+  };
+
+  const renderStockUI = () => {
+    if (!STOCK_ENABLED) return;
+    const s = getStockSummary();
+    const isReady = stockState.isSynced;
+    const isLoading = stockState.status === "loading";
+
+    // 1. Update badge stok pada kartu Desain (#desain) & kartu Paket (#paket)
+    document.querySelectorAll("[data-stock-sku]").forEach((el) => {
+      const skuKey = el.getAttribute("data-stock-sku") || "";
+      const isInDesignCard = Boolean(el.closest(".design-stock-row"));
+      const prefix = isInDesignCard
+        ? skuKey.startsWith("lanyard")
+          ? "Lanyard"
+          : "Carabiner"
+        : skuKey.endsWith("topographic")
+          ? "#01 Topographic"
+          : "#02 Heritage";
+
+      if (isLoading) {
+        setPillVisual(el, `${prefix}: memuat...`, "loading");
+        return;
+      }
+      if (!isReady) {
+        setPillVisual(el, `${prefix}: Tersedia`, "ok");
+        return;
+      }
+      const rem = getRemainingStock(skuKey);
+      if (rem <= 0) {
+        setPillVisual(el, `${prefix}: Habis`, "out");
+      } else if (rem <= LOW_STOCK_THRESHOLD) {
+        setPillVisual(el, `${prefix}: Sisa ${rem} pcs`, "low");
+      } else {
+        setPillVisual(el, `${prefix}: Sisa ${rem} pcs`, "ok");
+      }
+    });
+
+    // 2. Update ringkasan stok kartu Paket Bundling 2-in-1
+    document.querySelectorAll('[data-stock-summary="bundling"]').forEach((el) => {
+      if (isLoading) {
+        setPillVisual(el, "Memuat stok live...", "loading");
+      } else if (!isReady) {
+        setPillVisual(el, "Stok Ready · Siap Dipesan", "ok");
+      } else if (!s.bundlingAvailable) {
+        setPillVisual(el, "Stok Paket Bundling Habis", "out");
+      } else if (s.maxBundling <= LOW_STOCK_THRESHOLD) {
+        setPillVisual(el, `Hampir Habis · Tersisa ${s.maxBundling} set`, "low");
+      } else {
+        setPillVisual(el, `Tersedia · Lanyard ${s.totalLanyard} · Carabiner ${s.totalCarabiner}`, "ok");
+      }
+    });
+
+    // 3. Status tombol & kartu di halaman utama (#paket & #desain)
+    const bundlingOk = !isReady || s.bundlingAvailable;
+    const lanyardOk = !isReady || s.lanyardAvailable;
+    const carabinerOk = !isReady || s.carabinerAvailable;
+    const topoAnyOk = !isReady || s.lanTopo > 0 || s.carTopo > 0;
+    const heriAnyOk = !isReady || s.lanHeri > 0 || s.carHeri > 0;
+
+    document.querySelector('[data-pkg-card="bundling"]')?.classList.toggle("is-sold-out", !bundlingOk);
+    document.querySelector('[data-pkg-card="lanyard"]')?.classList.toggle("is-sold-out", !lanyardOk);
+    document.querySelector('[data-pkg-card="carabiner"]')?.classList.toggle("is-sold-out", !carabinerOk);
+
+    setCtaAvailability('[data-stock-cta="pkg-bundling"]', bundlingOk, "Pre-Order Paket Bundling", "Stok Bundling Habis");
+    setCtaAvailability('[data-stock-cta="pkg-lanyard"]', lanyardOk, "Pesan Lanyard Saja", "Stok Lanyard Habis");
+    setCtaAvailability('[data-stock-cta="pkg-carabiner"]', carabinerOk, "Pesan Carabiner Saja", "Stok Carabiner Habis");
+    setCtaAvailability('[data-stock-cta="design-topographic"]', topoAnyOk, "Pilih #01 Topographic", "#01 Topographic Habis");
+    setCtaAvailability('[data-stock-cta="design-heritage"]', heriAnyOk, "Pilih #02 Heritage", "#02 Heritage Habis");
+
+    // 4. Update indikator live stock di dalam Modal Form Order
+    if (modalLiveStockStatus) {
+      if (isLoading) {
+        setPillVisual(modalLiveStockStatus, "Stok Live: memuat...", "loading");
+      } else if (!isReady) {
+        setPillVisual(modalLiveStockStatus, "Stok Ready · Siap PO", "ok");
+      } else if (s.totalAll <= 0) {
+        setPillVisual(modalLiveStockStatus, "Stok Live: Semua Habis", "out");
+      } else if (s.totalAll <= 6) {
+        setPillVisual(modalLiveStockStatus, `Stok Live: Sisa ${s.totalAll} pcs`, "low");
+      } else {
+        setPillVisual(modalLiveStockStatus, `Stok Live: ${s.totalAll} pcs tersedia`, "ok");
+      }
+    }
+
+    const pkgStockMap = {
+      bundling: { available: bundlingOk, count: s.maxBundling, unit: "set" },
+      lanyard: { available: lanyardOk, count: s.totalLanyard, unit: "pcs" },
+      carabiner: { available: carabinerOk, count: s.totalCarabiner, unit: "pcs" }
+    };
+
+    pkgOptions.forEach((labelEl) => {
+      const radio = labelEl.querySelector('input[type="radio"]');
+      const pkgKey = radio?.value || "";
+      const meta = pkgStockMap[pkgKey];
+      if (!meta || !radio) return;
+
+      const stockLine = labelEl.querySelector(`[data-modal-pkg-stock="${pkgKey}"]`);
+      const badgeEl = labelEl.querySelector(`[data-modal-pkg-badge="${pkgKey}"]`);
+
+      radio.disabled = isReady && !meta.available;
+      labelEl.classList.toggle("is-sold-out", isReady && !meta.available);
+
+      if (badgeEl) {
+        if (pkgKey === "bundling") {
+          badgeEl.textContent = isReady && !meta.available ? "Habis" : "Hemat";
+          badgeEl.classList.toggle("order-pkg-badge--soldout", isReady && !meta.available);
+        } else {
+          badgeEl.hidden = !(isReady && !meta.available);
+        }
+      }
+
+      if (stockLine) {
+        stockLine.classList.remove("is-low", "is-out");
+        if (isLoading) {
+          stockLine.textContent = "Memuat stok...";
+        } else if (!isReady) {
+          stockLine.textContent = "Tersedia";
+        } else if (!meta.available) {
+          stockLine.textContent = "Stok Habis";
+          stockLine.classList.add("is-out");
+        } else if (meta.count <= LOW_STOCK_THRESHOLD) {
+          stockLine.textContent = `Sisa ${meta.count} ${meta.unit} (Hampir habis)`;
+          stockLine.classList.add("is-low");
+        } else {
+          stockLine.textContent = `Tersedia · Sisa ${meta.count} ${meta.unit}`;
+        }
+      }
+    });
+
+    // Jika paket yang sedang tercentang habis, pindah otomatis ke paket lain yang tersedia
+    const checkedRadio = pkgRadios.find((r) => r.checked);
+    if (checkedRadio && checkedRadio.disabled) {
+      const nextAvailRadio = pkgRadios.find((r) => !r.disabled);
+      if (nextAvailRadio) {
+        nextAvailRadio.checked = true;
+      }
+    }
+
+    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint);
+    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint);
+  };
+
+  const applyStockPayload = (payload) => {
+    if (!payload || !payload.remaining) return false;
+    const rem = payload.remaining;
+    const keys = ["lanyard_topographic", "lanyard_heritage", "carabiner_topographic", "carabiner_heritage"];
+    const hasAll = keys.every((k) => typeof rem[k] === "number" && !Number.isNaN(rem[k]));
+    if (!hasAll) return false;
+
+    keys.forEach((k) => {
+      stockState.remaining[k] = Math.max(0, Math.floor(rem[k]));
+      if (payload.initial && typeof payload.initial[k] === "number") {
+        stockState.initial[k] = Math.max(0, Math.floor(payload.initial[k]));
+      }
+    });
+    stockState.status = "ready";
+    stockState.isSynced = true;
+    stockState.updatedAt = payload.updatedAt || new Date().toISOString();
+    stockState.lastFetchedAt = Date.now();
+    saveCachedStock();
+
+    renderStockUI();
+    updateFormState();
+    return true;
+  };
+
+  const fetchLiveStock = async ({ force = false, timeoutMs = 15000 } = {}) => {
+    if (!STOCK_ENABLED) return stockState;
+    const webhookUrl = String(CONFIG.googleSheetWebhookUrl || "").trim();
+    const isWebhookConfigured =
+      webhookUrl.startsWith("https://script.google.com/") && !webhookUrl.includes("ISI_URL_APPS_SCRIPT");
+    if (!isWebhookConfigured) {
+      stockState.status = "fallback";
+      renderStockUI();
+      return stockState;
+    }
+
+    if (!force && stockState.isSynced && Date.now() - stockState.lastFetchedAt < STOCK_TTL_MS) {
+      return stockState;
+    }
+    if (inFlightStockPromise) {
+      return inFlightStockPromise;
+    }
+
+    if (!stockState.isSynced) {
+      stockState.status = "loading";
+      renderStockUI();
+    }
+
+    inFlightStockPromise = (async () => {
+      const maxAttempts = 2;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          // Gunakan simple CORS GET tanpa header kustom/cache-control agar tidak memicu preflight OPTIONS di Google Apps Script
+          const res = await fetch(`${webhookUrl}?action=stock&_t=${Date.now()}`, {
+            method: "GET",
+            redirect: "follow",
+            signal: controller.signal
+          });
+          if (res.ok) {
+            const text = await res.text();
+            let data = null;
+            try {
+              data = JSON.parse(text);
+            } catch {
+              data = null;
+            }
+            if (applyStockPayload(data)) {
+              clearTimeout(timer);
+              inFlightStockPromise = null;
+              return stockState;
+            }
+          }
+        } catch (err) {
+          console.warn(`Percobaan ambil stok live ke-${attempt} gagal:`, err);
+        } finally {
+          clearTimeout(timer);
+        }
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+
+      if (!stockState.isSynced) {
+        stockState.status = "fallback";
+        renderStockUI();
+      }
+      inFlightStockPromise = null;
+      return stockState;
+    })();
+
+    return inFlightStockPromise;
+  };
+
   // Update tampilan pilihan desain & kalkulasi harga saat paket/jumlah/skema bayar berubah
   const updateFormState = () => {
     const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
@@ -491,7 +960,7 @@ function initDirectWebOrder() {
 
     pkgOptions.forEach((labelEl) => {
       const radio = labelEl.querySelector('input[type="radio"]');
-      labelEl.classList.toggle("is-selected", Boolean(radio?.checked));
+      labelEl.classList.toggle("is-selected", Boolean(radio?.checked && !radio?.disabled));
     });
 
     const showLanyard = pkgVal === "bundling" || pkgVal === "lanyard";
@@ -503,13 +972,47 @@ function initDirectWebOrder() {
       designsRow.classList.toggle("is-single-design", !(showLanyard && showCarabiner));
     }
 
+    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint);
+    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint);
+
+    const availableNow = getAvailableForSelection(pkgVal, selectLanyard?.value, selectCarabiner?.value);
+    const effectiveMaxQty = stockState.isSynced ? Math.min(MAX_ORDER_QTY, availableNow) : MAX_ORDER_QTY;
+    const isSelectionSoldOut = stockState.isSynced && (effectiveMaxQty <= 0 || Boolean(selectedRadio?.disabled));
+
     const rawQty = Number(qtyInput?.value) || 1;
-    const qty = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawQty)));
-    if (qtyInput && rawQty > MAX_ORDER_QTY) {
-      qtyInput.value = String(MAX_ORDER_QTY);
+    const safeMax = Math.max(1, effectiveMaxQty);
+    const qty = Math.max(1, Math.min(safeMax, Math.floor(rawQty)));
+    if (qtyInput) {
+      qtyInput.max = String(safeMax);
+      qtyInput.disabled = isSelectionSoldOut;
+      if (rawQty > safeMax || rawQty < 1) {
+        qtyInput.value = String(qty);
+      }
     }
-    if (qtyMinus) qtyMinus.disabled = qty <= 1;
-    if (qtyPlus) qtyPlus.disabled = qty >= MAX_ORDER_QTY;
+    if (qtyMinus) qtyMinus.disabled = isSelectionSoldOut || qty <= 1;
+    if (qtyPlus) qtyPlus.disabled = isSelectionSoldOut || qty >= safeMax;
+
+    if (qtyLabelEl) {
+      qtyLabelEl.innerHTML = isSelectionSoldOut
+        ? 'Jumlah Pesanan (Stok Habis) <span class="req">*</span>'
+        : `Jumlah Pesanan (Maks. ${safeMax}) <span class="req">*</span>`;
+    }
+    if (qtyHintEl) {
+      if (isSelectionSoldOut) {
+        qtyHintEl.textContent = "Stok untuk pilihan paket & desain ini sudah habis. Silakan pilih varian lain yang tersedia.";
+      } else if (stockState.isSynced && availableNow < MAX_ORDER_QTY) {
+        qtyHintEl.textContent = `Sisa stok real-time untuk pilihan ini tinggal ${availableNow} pcs.`;
+      } else {
+        qtyHintEl.textContent = `Batas maksimal ${MAX_ORDER_QTY} item per pesanan (lebih dari ${MAX_ORDER_QTY}, hubungi Admin Clipsi).`;
+      }
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = isSelectionSoldOut;
+    }
+    if (submitText) {
+      submitText.textContent = isSelectionSoldOut ? "Stok Varian Ini Habis" : "Kirim Pesanan";
+    }
 
     const { unitPrice } = getPackageMeta(pkgVal);
     const fullTotal = unitPrice * qty;
@@ -535,10 +1038,18 @@ function initDirectWebOrder() {
   };
 
   pkgRadios.forEach((radio) => radio.addEventListener("change", updateFormState));
+  selectLanyard?.addEventListener("change", updateFormState);
+  selectCarabiner?.addEventListener("change", updateFormState);
   paymentScheme?.addEventListener("change", updateFormState);
   qtyInput?.addEventListener("input", updateFormState);
   qtyInput?.addEventListener("change", () => {
-    const val = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(Number(qtyInput.value) || 1)));
+    const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
+    const pkgVal = selectedRadio ? selectedRadio.value : "bundling";
+    const maxAllowed = Math.max(
+      1,
+      Math.min(MAX_ORDER_QTY, getAvailableForSelection(pkgVal, selectLanyard?.value, selectCarabiner?.value))
+    );
+    const val = Math.max(1, Math.min(maxAllowed, Math.floor(Number(qtyInput.value) || 1)));
     qtyInput.value = String(val);
     updateFormState();
   });
@@ -553,7 +1064,13 @@ function initDirectWebOrder() {
 
   qtyPlus?.addEventListener("click", () => {
     const cur = Number(qtyInput?.value) || 1;
-    if (qtyInput && cur < MAX_ORDER_QTY) {
+    const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
+    const pkgVal = selectedRadio ? selectedRadio.value : "bundling";
+    const maxAllowed = Math.min(
+      MAX_ORDER_QTY,
+      getAvailableForSelection(pkgVal, selectLanyard?.value, selectCarabiner?.value)
+    );
+    if (qtyInput && cur < maxAllowed) {
       qtyInput.value = String(cur + 1);
       updateFormState();
     }
@@ -618,21 +1135,33 @@ function initDirectWebOrder() {
     tabBtnHistory?.classList.remove("is-active");
     tabBtnHistory?.setAttribute("aria-selected", "false");
 
-    // Selalu reset pilihan paket ke Paket Bundling 2-in-1 bila tombol tidak menentukan paket spesifik
+    // Selalu reset pilihan paket ke Paket Bundling 2-in-1 bila tombol tidak menentukan paket spesifik (atau cari yang masih ada stok)
+    renderStockUI();
     const targetPkg = pkg || "bundling";
-    const targetRadio = pkgRadios.find((r) => r.value === targetPkg) || pkgRadios[0];
+    const targetRadio = pkgRadios.find((r) => r.value === targetPkg && !r.disabled)
+      || pkgRadios.find((r) => !r.disabled)
+      || pkgRadios[0];
     if (targetRadio) targetRadio.checked = true;
 
     if (design) {
       const designOptionVal = design === "heritage" ? "#02 Heritage" : "#01 Topographic";
-      if (selectLanyard) selectLanyard.value = designOptionVal;
-      if (selectCarabiner) selectCarabiner.value = designOptionVal;
+      if (selectLanyard) {
+        const lanOpt = Array.from(selectLanyard.options).find((o) => o.value === designOptionVal);
+        if (lanOpt && !lanOpt.disabled) selectLanyard.value = designOptionVal;
+      }
+      if (selectCarabiner) {
+        const carOpt = Array.from(selectCarabiner.options).find((o) => o.value === designOptionVal);
+        if (carOpt && !carOpt.disabled) selectCarabiner.value = designOptionVal;
+      }
     }
 
     updateFormState();
     modal.hidden = false;
     document.body.classList.add("modal-open");
     updatePendingReminders();
+
+    // Refresh stok real-time dari Google Sheets di background (pakai TTL 15 dtk agar instan saat baru dimuat)
+    fetchLiveStock({ force: false });
 
     setTimeout(() => {
       nameInput?.focus();
@@ -913,6 +1442,7 @@ function initDirectWebOrder() {
         const MAX_ATTEMPTS = 3;
         const RETRY_DELAYS_MS = [2500, 3500];
         let isWebhookSaved = false;
+        let outOfStockMessage = "";
 
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
           if (attempt > 1 && verifyBtnText) {
@@ -941,8 +1471,24 @@ function initDirectWebOrder() {
               } catch {
                 resJson = null;
               }
+              if (resJson && (resJson.code === "OUT_OF_STOCK" || resJson.status === "out_of_stock")) {
+                if (resJson.stock) applyStockPayload(resJson.stock);
+                outOfStockMessage =
+                  resJson.message || "Maaf, stok varian yang Anda pilih baru saja habis.";
+                break;
+              }
               if (resJson && (resJson.ok === true || resJson.status === "success")) {
                 isWebhookSaved = true;
+                if (resJson.stock) {
+                  applyStockPayload(resJson.stock);
+                } else if (stockState.isSynced) {
+                  const q = Math.max(1, Math.floor(Number(currentOrder.quantity) || 1));
+                  const lKey = resolveSkuKey("lanyard", currentOrder.lanyardDesign);
+                  const cKey = resolveSkuKey("carabiner", currentOrder.carabinerDesign);
+                  if (lKey) stockState.remaining[lKey] = Math.max(0, getRemainingStock(lKey) - q);
+                  if (cKey) stockState.remaining[cKey] = Math.max(0, getRemainingStock(cKey) - q);
+                  renderStockUI();
+                }
                 break;
               }
             }
@@ -956,6 +1502,17 @@ function initDirectWebOrder() {
             const waitMs = RETRY_DELAYS_MS[attempt - 1] || 3000;
             await new Promise((resolve) => setTimeout(resolve, waitMs));
           }
+        }
+
+        if (outOfStockMessage) {
+          if (verifyProofBtn) verifyProofBtn.disabled = false;
+          if (verifyBtnText) verifyBtnText.textContent = "Verifikasi & Kirim Bukti Pembayaran";
+          if (proofErrorBox) {
+            proofErrorBox.textContent = `${outOfStockMessage} Bila Anda sudah terlanjur transfer, silakan hubungi Admin Clipsi via WhatsApp untuk tukar varian atau refund penuh.`;
+            proofErrorBox.hidden = false;
+          }
+          proofBox?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return false;
         }
 
         if (!isWebhookSaved) {
@@ -1034,7 +1591,10 @@ function initDirectWebOrder() {
     currentOrder = null;
     form.reset();
     resetStep2ProofState();
-    updateFormState();
+    loadCachedStock();
+  renderStockUI();
+  updateFormState();
+  fetchLiveStock({ force: true });
     if (modalTitle) modalTitle.textContent = "Formulir Pemesanan Clipsi";
     if (modalTabsWrap) modalTabsWrap.hidden = false;
     successView.hidden = true;
@@ -1324,7 +1884,54 @@ function initDirectWebOrder() {
 
     const cleanPhone = normalizedPhone;
 
+    // Cek stok live terbaru dari Google Sheets sebelum menampilkan QRIS pembayaran
+    if (STOCK_ENABLED) {
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitText) submitText.textContent = "Mengecek stok live...";
+      await fetchLiveStock({ force: true, timeoutMs: 6000 });
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitText) submitText.textContent = "Kirim Pesanan";
+    }
+
+    const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
+    const pkgVal = selectedRadio ? selectedRadio.value : "bundling";
+    const lanyardChoice =
+      pkgVal === "bundling" || pkgVal === "lanyard" ? String(selectLanyard?.value || "#01 Topographic") : "-";
+    const carabinerChoice =
+      pkgVal === "bundling" || pkgVal === "carabiner" ? String(selectCarabiner?.value || "#01 Topographic") : "-";
+
     const rawSubmitQty = Number(qtyInput?.value) || 1;
+    const qty = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawSubmitQty)));
+
+    if (STOCK_ENABLED && stockState.isSynced) {
+      const shortages = [];
+      if (pkgVal === "bundling" || pkgVal === "lanyard") {
+        const lanKey = resolveSkuKey("lanyard", lanyardChoice);
+        const lanRem = getRemainingStock(lanKey);
+        if (lanRem < qty) {
+          shortages.push(`${getSkuLabel(lanKey)} (sisa ${lanRem} pcs)`);
+        }
+      }
+      if (pkgVal === "bundling" || pkgVal === "carabiner") {
+        const carKey = resolveSkuKey("carabiner", carabinerChoice);
+        const carRem = getRemainingStock(carKey);
+        if (carRem < qty) {
+          shortages.push(`${getSkuLabel(carKey)} (sisa ${carRem} pcs)`);
+        }
+      }
+
+      if (shortages.length > 0) {
+        if (errorBox) {
+          errorBox.textContent = `Maaf, stok tidak mencukupi untuk ${shortages.join(" & ")}. Silakan kurangi jumlah atau pilih varian lain yang tersedia.`;
+          errorBox.hidden = false;
+        }
+        renderStockUI();
+        updateFormState();
+        errorBox?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
+
     if (rawSubmitQty < 1 || rawSubmitQty > MAX_ORDER_QTY) {
       if (errorBox) {
         errorBox.textContent = `Maksimal pembelian adalah ${MAX_ORDER_QTY} item per pesanan. Untuk pesanan lebih dari ${MAX_ORDER_QTY} item (Bulk Order), silakan hubungi Admin Clipsi.`;
@@ -1336,19 +1943,11 @@ function initDirectWebOrder() {
       return;
     }
 
-    const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
-    const pkgVal = selectedRadio ? selectedRadio.value : "bundling";
     const { label: packageLabel, unitPrice } = getPackageMeta(pkgVal);
-    const qty = Math.max(1, Math.min(MAX_ORDER_QTY, Math.floor(rawSubmitQty)));
     const fullTotal = unitPrice * qty;
     const scheme = String(paymentScheme?.value || "Lunas (QRIS / Transfer)");
     const isDp = scheme.toLowerCase().includes("dp");
     const payNow = isDp ? Math.ceil(fullTotal * 0.5) : fullTotal;
-
-    const lanyardChoice =
-      pkgVal === "bundling" || pkgVal === "lanyard" ? String(selectLanyard?.value || "#01 Topographic") : "-";
-    const carabinerChoice =
-      pkgVal === "bundling" || pkgVal === "carabiner" ? String(selectCarabiner?.value || "#01 Topographic") : "-";
 
     // Buat Kode Pesanan Unik (#CLIPSI-XXXX)
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
@@ -1419,7 +2018,10 @@ function initDirectWebOrder() {
     if (pendingOrderToast) pendingOrderToast.hidden = true;
   });
 
+  loadCachedStock();
+  renderStockUI();
   updateFormState();
+  fetchLiveStock({ force: true });
 
   // Pulihkan otomatis layar QRIS & upload bukti jika browser HP reload saat pembeli pindah ke aplikasi M-Banking/E-Wallet
   const restoredPending = getPendingOrder();
