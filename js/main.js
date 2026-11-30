@@ -56,7 +56,7 @@ const CONFIG = {
   },
 
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
-  poCloseDate: "30 November 2026", // <-- Batas akhir Open PO
+  poCloseDate: "2 Desember 2026", // <-- Batas akhir Open PO
   productionEstimate: "7–10 Hari Kerja",   // <-- [GANTI] Estimasi waktu produksi vendor
   codLocation: "Area Kampus Tel-U Jakarta & Market Day", // <-- [GANTI] Lokasi detail COD kampus
   dpPolicy: "Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago", // <-- Ketentuan pembayaran lunas
