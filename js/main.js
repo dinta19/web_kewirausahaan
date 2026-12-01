@@ -58,9 +58,9 @@ const CONFIG = {
   // 4. INFORMASI JADWAL PRE-ORDER, COD & GARANSI
   poCloseDate: "2 Desember 2026", // <-- Batas akhir Open PO
   productionEstimate: "7–10 Hari Kerja",   // <-- [GANTI] Estimasi waktu produksi vendor
-  codLocation: "Area Kampus Tel-U Jakarta & Market Day", // <-- [GANTI] Lokasi detail COD kampus
+  codLocation: "Stand Acara Market Day (3 Desember 2026)", // <-- Lokasi pengambilan produk
   dpPolicy: "Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago", // <-- Ketentuan pembayaran lunas
-  warrantyClaimWindow: "2x24 Jam Sejak COD",    // <-- [GANTI] Batas klaim garansi tukar baru
+  warrantyClaimWindow: "2x24 Jam Sejak Pengambilan",    // <-- [GANTI] Batas klaim garansi tukar baru
 
   // 5. AKUN SOSIAL MEDIA RESMI TIM
   social: {
@@ -1986,7 +1986,7 @@ function initDirectWebOrder() {
         ? `${formatRupiah(payNow)} (Total: ${formatRupiah(fullTotal)})`
         : formatRupiah(fullTotal),
       paymentScheme: scheme,
-      pickupMethod: String(pickupSelect?.value || "COD Kampus B Telkom University Jakarta"),
+      pickupMethod: String(pickupSelect?.value || "Ambil saat Acara Market Day (3 Desember 2026)"),
       rawNotes,
       notes: rawNotes,
       paymentSender: "-",
@@ -2253,7 +2253,7 @@ async function generateAndDownloadOrderPdf(order) {
   drawSectionTitle("III. INFORMASI & KETENTUAN PENGAMBILAN");
   const infoLines = [
     "1. Dokumen ini adalah bukti pemesanan resmi (format teks PDF) dari website Clipsi Studio.",
-    "2. Harap tunjukkan Kode Pesanan di atas kepada Admin Clipsi saat pengambilan COD di Area Kampus Telkom University Jakarta / Market Day.",
+    "2. Harap tunjukkan Kode Pesanan di atas kepada Admin Clipsi saat pengambilan produk di Stand Acara Market Day (3 Desember 2026).",
     "3. Perubahan status pesanan (seperti 'Sudah Diterima Pembeli') dapat dipantau melalui menu Cek Riwayat Pesanan menggunakan Nomor WhatsApp Anda.",
     `4. Garansi tukar baru berlaku bila ditemukan cacat cetak/produksi vendor (maksimal ${CONFIG.warrantyClaimWindow}).`
   ];
