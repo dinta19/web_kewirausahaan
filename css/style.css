@@ -2216,6 +2216,32 @@ a.btn.is-sold-out {
   color: #ffffff;
 }
 
+.order-po-closed-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--p-accent) 10%, #ffffff);
+  border: 1px solid color-mix(in oklab, var(--p-accent) 36%, transparent);
+  color: var(--p-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.order-po-closed-banner[hidden] {
+  display: none;
+}
+
+.order-po-closed-banner strong {
+  font-size: 13px;
+  color: var(--p-accent);
+}
+
+.order-po-closed-banner span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--p-muted);
+}
+
 /* Baris Form 2 Kolom */
 .order-designs-row,
 .order-row-2 {

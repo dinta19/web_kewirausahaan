@@ -126,7 +126,8 @@ Website ini sudah dilengkapi **Modal Checkout Pre-Order Langsung di Web** tanpa 
 
 ```javascript
 // ============================================================================
-// GOOGLE APPS SCRIPT — CLIPSI ORDER + STOK REAL-TIME (60 PCS: 15 PER VARIAN)
+// GOOGLE APPS SCRIPT — CLIPSI ORDER + STOK REAL-TIME + ADMIN PANEL TAB "Stok"
+// Total stok awal default: 60 pcs (30 Lanyard + 30 Carabiner = 15 per varian)
 // ============================================================================
 var DEFAULT_STOCK = {
   lanyard_topographic: 15,
@@ -135,28 +136,128 @@ var DEFAULT_STOCK = {
   carabiner_heritage: 15
 };
 
-function getInitialStockConfig(ss) {
+var DEFAULT_CARABINER_BUNDLE_THRESHOLD = 3;
+
+function normalizeSkuMode(raw) {
+  var s = String(raw || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  if (!s || s === "AUTO" || s === "OTOMATIS" || s === "NORMAL") return "AUTO";
+  if (s === "READY" || s === "AKTIF" || s === "BUKA" || s === "OPEN" || s === "TERSEDIA") return "READY";
+  if (s === "BUNDLE_ONLY" || s === "KHUSUS_BUNDLING" || s === "BUNDLING_ONLY" || s === "BUNDLE") return "BUNDLE_ONLY";
+  if (s === "CLOSED" || s === "TUTUP" || s === "NONAKTIF" || s === "HABIS" || s === "OFF" || s === "TIDAK_TERSEDIA") return "CLOSED";
+  return "AUTO";
+}
+
+function parsePoOpenFlag(raw) {
+  var s = String(raw || "").trim().toUpperCase();
+  if (!s) return true;
+  if (/^(CLOSED|CLOSE|TUTUP|OFF|FALSE|0|NO|NONAKTIF)$/i.test(s)) return false;
+  return true;
+}
+
+// Jalankan fungsi ini SEKALI dari editor Apps Script (pilih "setupAdminSheet" lalu klik Run)
+// untuk otomatis membuat tab "Stok" lengkap dengan dropdown & format rapi!
+function setupAdminSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Stok");
+  if (!sheet) {
+    sheet = ss.insertSheet("Stok");
+  }
+
+  var headers = [["Kunci", "Nilai / Stok Awal", "Status", "Keterangan"]];
+  var rows = [
+    ["lanyard_topographic", 15, "AUTO", "Lanyard #01 Topographic (Stok awal 15 pcs)"],
+    ["lanyard_heritage", 15, "AUTO", "Lanyard #02 Heritage (Stok awal 15 pcs)"],
+    ["carabiner_topographic", 15, "AUTO", "Carabiner #01 Topographic (Stok awal 15 pcs)"],
+    ["carabiner_heritage", 15, "AUTO", "Carabiner #02 Heritage (Stok awal 15 pcs)"],
+    ["po_status", "OPEN", "-", "OPEN = PO dibuka | CLOSED = tutup semua order di website"],
+    ["po_close_date", "'2 Desember 2026", "-", "Teks batas tanggal PO yang tampil di website"],
+    ["pickup_date", "'3 Desember 2026", "-", "Tanggal pengambilan produk (Acara Market Day) di website"],
+    ["carabiner_bundle_threshold", 3, "-", "Jika Status = AUTO, carabiner sisa <= angka ini otomatis Khusus Bundling"]
+  ];
+
+  sheet.clear();
+  sheet.getRange(1, 1, 1, 4).setValues(headers).setFontWeight("bold").setBackground("#f7f3ec");
+  sheet.getRange(2, 1, rows.length, 4).setValues(rows);
+  sheet.setFrozenRows(1);
+
+  // Dropdown validasi untuk Status varian (baris 2-5, kolom C)
+  var modeRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(["AUTO", "READY", "BUNDLE_ONLY", "CLOSED"], true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, 3, 4, 1).setDataValidation(modeRule);
+
+  // Dropdown validasi untuk po_status (baris 6, kolom B)
+  var poRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(["OPEN", "CLOSED"], true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(6, 2, 1, 1).setDataValidation(poRule);
+
+  sheet.autoResizeColumns(1, 4);
+}
+
+function getAdminConfig(ss) {
   var initial = {
     lanyard_topographic: DEFAULT_STOCK.lanyard_topographic,
     lanyard_heritage: DEFAULT_STOCK.lanyard_heritage,
     carabiner_topographic: DEFAULT_STOCK.carabiner_topographic,
     carabiner_heritage: DEFAULT_STOCK.carabiner_heritage
   };
+  var modes = {
+    lanyard_topographic: "AUTO",
+    lanyard_heritage: "AUTO",
+    carabiner_topographic: "AUTO",
+    carabiner_heritage: "AUTO"
+  };
+  var settings = {
+    poOpen: true,
+    poCloseDate: "",
+    pickupDate: "",
+    carabinerBundleOnlyThreshold: DEFAULT_CARABINER_BUNDLE_THRESHOLD
+  };
 
-  // Opsional: jika ada tab sheet bernama "Stok" (Kolom A: key SKU, Kolom B: jumlah stok awal),
-  // angka dari sheet "Stok" akan otomatis menggantikan DEFAULT_STOCK tanpa perlu edit kode!
+  // Baca tab "Stok" (Kolom A: Kunci, Kolom B: Nilai/Stok Awal, Kolom C: Status AUTO/READY/BUNDLE_ONLY/CLOSED)
   var stockSheet = ss.getSheetByName("Stok");
   if (stockSheet && stockSheet.getLastRow() >= 2) {
-    var sRows = stockSheet.getDataRange().getValues();
+    var sRange = stockSheet.getDataRange();
+    var sRows = sRange.getValues();
+    var sDisplay = sRange.getDisplayValues();
     for (var i = 1; i < sRows.length; i++) {
       var key = String(sRows[i][0] || "").trim().toLowerCase();
-      var val = Number(sRows[i][1]);
-      if (Object.prototype.hasOwnProperty.call(initial, key) && !isNaN(val) && val >= 0) {
-        initial[key] = Math.floor(val);
+      var rawVal = sRows[i][1];
+      var rawMode = sRows[i][2];
+
+      if (Object.prototype.hasOwnProperty.call(initial, key)) {
+        var numVal = Number(rawVal);
+        if (!isNaN(numVal) && rawVal !== "" && numVal >= 0) {
+          initial[key] = Math.floor(numVal);
+        }
+        if (String(rawMode || "").trim()) {
+          modes[key] = normalizeSkuMode(rawMode);
+        }
+      } else if (key === "po_status") {
+        settings.poOpen = parsePoOpenFlag(rawVal);
+      } else if (key === "po_close_date") {
+        var dtStr = String(sDisplay[i][1] || "").trim();
+        if (dtStr) settings.poCloseDate = dtStr;
+      } else if (key === "pickup_date") {
+        var pkStr = String(sDisplay[i][1] || "").trim();
+        if (pkStr) settings.pickupDate = pkStr;
+      } else if (key === "carabiner_bundle_threshold") {
+        var thr = Number(rawVal);
+        if (!isNaN(thr) && rawVal !== "" && thr >= 0) {
+          settings.carabinerBundleOnlyThreshold = Math.floor(thr);
+        }
       }
     }
   }
-  return initial;
+
+  return {
+    initial: initial,
+    modes: modes,
+    settings: settings
+  };
 }
 
 function resolveSkuKey(productType, designLabel) {
@@ -182,7 +283,10 @@ function getSkuDisplayName(key) {
 }
 
 function calculateLiveStock(ss) {
-  var initial = getInitialStockConfig(ss);
+  var cfg = getAdminConfig(ss);
+  var initial = cfg.initial;
+  var modes = cfg.modes;
+  var settings = cfg.settings;
   var sold = {
     lanyard_topographic: 0,
     lanyard_heritage: 0,
@@ -228,7 +332,9 @@ function calculateLiveStock(ss) {
     updatedAt: new Date().toISOString(),
     initial: initial,
     sold: sold,
-    remaining: remaining
+    remaining: remaining,
+    modes: modes,
+    settings: settings
   };
 }
 
@@ -310,22 +416,77 @@ function doPost(e) {
       }
     }
 
-    // 2. Validasi stok real-time di dalam lock agar tidak terjadi oversell
-    var CARABINER_BUNDLE_ONLY_THRESHOLD = 3; // Sisa carabiner <= 3 pcs khusus Paket Bundling (selama Lanyard masih ada)
+    // 2. Validasi aturan admin & stok real-time di dalam lock agar tidak terjadi oversell
     var qty = Math.max(1, Math.floor(Number(data.quantity) || 1));
     var reqLanKey = resolveSkuKey("lanyard", data.lanyardDesign);
     var reqCarKey = resolveSkuKey("carabiner", data.carabinerDesign);
     var stockNow = calculateLiveStock(ss);
+    var modes = stockNow.modes || {};
+    var settings = stockNow.settings || {};
 
-    // Tolak pembelian Carabiner Saja jika sisa varian carabiner tsb <= 3 pcs & stok Lanyard masih ada
-    var totalLanRem = (stockNow.remaining.lanyard_topographic || 0) + (stockNow.remaining.lanyard_heritage || 0);
-    if (!reqLanKey && reqCarKey && totalLanRem > 0 && stockNow.remaining[reqCarKey] > 0 && stockNow.remaining[reqCarKey] <= CARABINER_BUNDLE_ONLY_THRESHOLD) {
+    // 2a. Cek apakah Pre-Order sedang ditutup oleh Admin di tab "Stok" (po_status = CLOSED)
+    if (settings.poOpen === false) {
       return ContentService
         .createTextOutput(JSON.stringify({
           ok: false,
           status: "out_of_stock",
           code: "OUT_OF_STOCK",
-          message: getSkuDisplayName(reqCarKey) + " tersisa " + stockNow.remaining[reqCarKey] + " pcs dan saat ini khusus pembelian Paket Bundling 2-in-1.",
+          message: "Maaf, Pre-Order Clipsi saat ini sedang ditutup oleh Admin.",
+          stock: stockNow
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2b. Cek apakah varian yang diminta sedang dinonaktifkan (CLOSED) oleh Admin
+    var closedItems = [];
+    if (reqLanKey && modes[reqLanKey] === "CLOSED") closedItems.push(getSkuDisplayName(reqLanKey));
+    if (reqCarKey && modes[reqCarKey] === "CLOSED") closedItems.push(getSkuDisplayName(reqCarKey));
+    if (closedItems.length > 0) {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          ok: false,
+          status: "out_of_stock",
+          code: "OUT_OF_STOCK",
+          message: "Maaf, " + closedItems.join(" & ") + " saat ini sedang ditutup oleh Admin.",
+          stock: stockNow
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // 2c. Cek aturan Khusus Bundling (manual BUNDLE_ONLY atau otomatis AUTO saat carabiner <= threshold)
+    var threshold = typeof settings.carabinerBundleOnlyThreshold === "number"
+      ? settings.carabinerBundleOnlyThreshold
+      : DEFAULT_CARABINER_BUNDLE_THRESHOLD;
+    var activeLanTopo = modes.lanyard_topographic === "CLOSED" ? 0 : (stockNow.remaining.lanyard_topographic || 0);
+    var activeLanHeri = modes.lanyard_heritage === "CLOSED" ? 0 : (stockNow.remaining.lanyard_heritage || 0);
+    var totalLanRem = activeLanTopo + activeLanHeri;
+
+    if (!reqLanKey && reqCarKey) {
+      var carMode = modes[reqCarKey] || "AUTO";
+      var carRem = stockNow.remaining[reqCarKey] || 0;
+      var carLockedBundle =
+        carMode === "BUNDLE_ONLY" ||
+        (carMode === "AUTO" && threshold > 0 && totalLanRem > 0 && carRem > 0 && carRem <= threshold);
+      if (carLockedBundle) {
+        return ContentService
+          .createTextOutput(JSON.stringify({
+            ok: false,
+            status: "out_of_stock",
+            code: "OUT_OF_STOCK",
+            message: getSkuDisplayName(reqCarKey) + " tersisa " + carRem + " pcs dan saat ini khusus pembelian Paket Bundling 2-in-1.",
+            stock: stockNow
+          }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+
+    if (reqLanKey && !reqCarKey && modes[reqLanKey] === "BUNDLE_ONLY") {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          ok: false,
+          status: "out_of_stock",
+          code: "OUT_OF_STOCK",
+          message: getSkuDisplayName(reqLanKey) + " saat ini khusus pembelian Paket Bundling 2-in-1.",
           stock: stockNow
         }))
         .setMimeType(ContentService.MimeType.JSON);
@@ -458,8 +619,16 @@ function doGet(e) {
    - Pilih jenis: **Web app (Aplikasi web)**
    - *Execute as*: **Me (Saya)**
    - *Who has access*: **Anyone (Siapa saja)** ← *Penting agar customer bisa submit tanpa login!*
-5. Klik **Deploy**, salin **Web App URL** yang muncul (`https://script.google.com/macros/s/.../exec`), lalu tempelkan ke properti `googleSheetWebhookUrl` di dalam file `js/main.js`.
-6. **Mengaktifkan Notifikasi Email Gratis di Google Sheets**:
+5. Klik **Deploy** (atau **Manage deployments → Edit → New version** bila memperbarui deployment lama), lalu salin **Web App URL** ke `googleSheetWebhookUrl` di `js/main.js`.
+6. **Membuat Panel Admin Tab `Stok` Otomatis (1 Klik)**:
+   - Di editor Apps Script, pilih fungsi **`setupAdminSheet`** di dropdown atas, lalu klik **Run (Jalankan)** sekali.
+   - Tab **`Stok`** akan otomatis dibuat di Google Sheets lengkap dengan dropdown:
+     - **`AUTO`**: normal, otomatis jadi *Khusus Bundling* bila carabiner sisa `<= 3` pcs.
+     - **`READY`**: paksa tersedia satuan & bundling (selama stok > 0).
+     - **`BUNDLE_ONLY`**: paksa khusus Paket Bundling 2-in-1.
+     - **`CLOSED`**: tutup / nonaktifkan varian di website tanpa menghapus data stok.
+     - **`po_status` (`OPEN` / `CLOSED`)**: buka atau tutup seluruh Pre-Order website secara instan.
+7. **Mengaktifkan Notifikasi Email Gratis di Google Sheets**:
    - Di Google Sheets, klik menu **Tools (Alat)** → **Notification settings (Setelan notifikasi)** → **Edit notifications** → pilih *Any changes are made* & *Email - right away*.
 
 ### Cara Mengembalikan ke Sistem Lama (Jika Diinginkan)

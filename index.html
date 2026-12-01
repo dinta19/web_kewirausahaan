@@ -72,7 +72,7 @@
   </style>
 
   <!-- Stylesheet Kustomisasi Komponen Proyek -->
-  <link rel="stylesheet" href="css/style.css?v=33" />
+  <link rel="stylesheet" href="css/style.css?v=34" />
   <script src="assets/backgrounds/backgrounds.js"></script>
 </head>
 
@@ -163,7 +163,8 @@
           <a class="nav__link" href="#keunggulan">
             <span class="nav__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
             </span>
             <span class="nav__label">Keunggulan</span>
@@ -186,7 +187,8 @@
           <a class="nav__link" href="#faq">
             <span class="nav__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
+                <path
+                  d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
               </svg>
             </span>
             <span class="nav__label">FAQ</span>
@@ -195,9 +197,9 @@
       </nav>
 
       <div class="nav__actions">
-        <a class="btn btn--primary js-wa-order" href="#paket"
+        <a class="btn btn--primary js-wa-order" href="#paket" data-stock-cta="global-order"
           data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner Telkom University">
-          Pre-Order Sekarang
+          <span class="js-stock-cta-label">Pre-Order Sekarang</span>
           <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
             <path class="m-arrow__stem" d="M1 6h8" />
             <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -222,11 +224,13 @@
         <div class="hero-text grid hero-split">
           <div class="hero-copy span-6">
             <p class="hero-notice">
-              <strong>Pre-Order Dibuka</strong> · Batas PO: <span data-config="poCloseDate">2 Desember 2026</span>
+              <strong data-po-status-text>Pre-Order Dibuka</strong> · Batas PO: <span data-config="poCloseDate">2
+                Desember 2026</span>
             </p>
             <h1 id="hero-h" data-ly-letters>
               Gantung ID card-mu dengan
-              <span class="ly-word" data-ly-word='["gaya anak Telkom","identitas kampus","praktis 2-in-1"]'>gaya anak Telkom</span>
+              <span class="ly-word" data-ly-word='["gaya anak Telkom","identitas kampus","praktis 2-in-1"]'>gaya anak
+                Telkom</span>
             </h1>
             <p class="t-lead">
               Kenalin merchandise khas <strong>Telkom University Jakarta</strong> karya Kelompok 5
@@ -234,9 +238,9 @@
               kunci kos/motor, dan flashdisk kuliahmu.
             </p>
             <div class="btn-row">
-              <a class="btn btn--primary js-wa-order" href="#paket"
+              <a class="btn btn--primary js-wa-order" href="#paket" data-stock-cta="global-order"
                 data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner">
-                Pre-Order Sekarang
+                <span class="js-stock-cta-label">Pre-Order Sekarang</span>
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                   <path class="m-arrow__stem" d="M1 6h8" />
                   <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
@@ -256,15 +260,16 @@
               </div>
               <div>
                 <dt>Serah terima</dt>
-                <dd>Ambil saat Acara Market Day (3 Des 2026)</dd>
+                <dd>Ambil saat Acara Market Day (<span data-config="pickupDate">3 Desember 2026</span>)</dd>
               </div>
             </dl>
           </div>
 
           <div class="hero-visual frame frame--photo span-6 start-7 hero-mockup-frame m-zoom">
             <img class="frame__img hero-product-img js-img-fallback" src="assets/images/hero-mockup.jpg?v=31"
-              alt="Foto Produk Lanyard dan Carabiner #01 Topographic &amp; #02 Heritage Telkom University Jakarta" width="1896" height="1272"
-              fetchpriority="high" data-source="client" data-subject="product" data-fallback-label="hero-mockup.jpg" />
+              alt="Foto Produk Lanyard dan Carabiner #01 Topographic &amp; #02 Heritage Telkom University Jakarta"
+              width="1896" height="1272" fetchpriority="high" data-source="client" data-subject="product"
+              data-fallback-label="hero-mockup.jpg" />
           </div>
         </div>
       </div>
@@ -524,11 +529,11 @@
                 <div class="strip-scroll js-zoom-trigger" role="button" tabindex="0"
                   aria-label="Perbesar Desain Lanyard #01 Topographic Tampak Depan"
                   data-zoom-src="assets/images/topographic-front.png?v=31"
-                  data-zoom-caption="Desain Lanyard #01 Topographic — Tampak Depan (Front)"
-                  data-zoom-type="strip">
-                  <img src="assets/images/topographic-front.png?v=31" alt="Desain Lanyard Opsi 01 Topographic Tampak Depan"
-                    width="5214" height="140" loading="lazy" class="strip-image js-img-fallback" data-source="client"
-                    data-subject="product" data-fallback-label="topographic-front.png" />
+                  data-zoom-caption="Desain Lanyard #01 Topographic — Tampak Depan (Front)" data-zoom-type="strip">
+                  <img src="assets/images/topographic-front.png?v=31"
+                    alt="Desain Lanyard Opsi 01 Topographic Tampak Depan" width="5214" height="140" loading="lazy"
+                    class="strip-image js-img-fallback" data-source="client" data-subject="product"
+                    data-fallback-label="topographic-front.png" />
                 </div>
               </div>
 
@@ -540,11 +545,11 @@
                 <div class="strip-scroll js-zoom-trigger" role="button" tabindex="0"
                   aria-label="Perbesar Desain Lanyard #01 Topographic Tampak Belakang"
                   data-zoom-src="assets/images/topographic-back.png?v=31"
-                  data-zoom-caption="Desain Lanyard #01 Topographic — Tampak Belakang (Back)"
-                  data-zoom-type="strip">
-                  <img src="assets/images/topographic-back.png?v=31" alt="Desain Lanyard Opsi 01 Topographic Tampak Belakang"
-                    width="5214" height="140" loading="lazy" class="strip-image js-img-fallback" data-source="client"
-                    data-subject="product" data-fallback-label="topographic-back.png" />
+                  data-zoom-caption="Desain Lanyard #01 Topographic — Tampak Belakang (Back)" data-zoom-type="strip">
+                  <img src="assets/images/topographic-back.png?v=31"
+                    alt="Desain Lanyard Opsi 01 Topographic Tampak Belakang" width="5214" height="140" loading="lazy"
+                    class="strip-image js-img-fallback" data-source="client" data-subject="product"
+                    data-fallback-label="topographic-back.png" />
                 </div>
               </div>
 
@@ -568,14 +573,13 @@
 
             <div class="design-stock-row" data-stock-design="topographic" aria-live="polite">
               <span class="stock-pill is-loading" data-stock-sku="lanyard_topographic">Lanyard: memuat stok...</span>
-              <span class="stock-pill is-loading" data-stock-sku="carabiner_topographic">Carabiner: memuat stok...</span>
+              <span class="stock-pill is-loading" data-stock-sku="carabiner_topographic">Carabiner: memuat
+                stok...</span>
             </div>
 
             <div class="btn-row">
-              <a class="btn btn--primary js-wa-order" href="#paket"
-                data-order-pkg="bundling"
-                data-order-design="topographic"
-                data-stock-cta="design-topographic"
+              <a class="btn btn--primary js-wa-order" href="#paket" data-order-pkg="bundling"
+                data-order-design="topographic" data-stock-cta="design-topographic"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #01 TOPOGRAPHIC.">
                 <span class="js-stock-cta-label">Pilih #01 Topographic</span>
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -609,8 +613,7 @@
                 <div class="strip-scroll js-zoom-trigger" role="button" tabindex="0"
                   aria-label="Perbesar Desain Lanyard #02 Heritage Tampak Depan"
                   data-zoom-src="assets/images/heritage-front.png?v=31"
-                  data-zoom-caption="Desain Lanyard #02 Heritage — Tampak Depan (Front)"
-                  data-zoom-type="strip">
+                  data-zoom-caption="Desain Lanyard #02 Heritage — Tampak Depan (Front)" data-zoom-type="strip">
                   <img src="assets/images/heritage-front.png?v=31" alt="Desain Lanyard Opsi 02 Heritage Tampak Depan"
                     width="5234" height="140" loading="lazy" class="strip-image js-img-fallback" data-source="client"
                     data-subject="product" data-fallback-label="heritage-front.png" />
@@ -625,8 +628,7 @@
                 <div class="strip-scroll js-zoom-trigger" role="button" tabindex="0"
                   aria-label="Perbesar Desain Lanyard #02 Heritage Tampak Belakang"
                   data-zoom-src="assets/images/heritage-back.png?v=31"
-                  data-zoom-caption="Desain Lanyard #02 Heritage — Tampak Belakang (Back)"
-                  data-zoom-type="strip">
+                  data-zoom-caption="Desain Lanyard #02 Heritage — Tampak Belakang (Back)" data-zoom-type="strip">
                   <img src="assets/images/heritage-back.png?v=31" alt="Desain Lanyard Opsi 02 Heritage Tampak Belakang"
                     width="5234" height="140" loading="lazy" class="strip-image js-img-fallback" data-source="client"
                     data-subject="product" data-fallback-label="heritage-back.png" />
@@ -641,8 +643,7 @@
                 <div class="carabiner-design-preview m-zoom js-zoom-trigger" role="button" tabindex="0"
                   aria-label="Perbesar Desain Carabiner #02 Heritage Depan dan Belakang"
                   data-zoom-src="assets/images/carabiner-heritage.jpg?v=31"
-                  data-zoom-caption="Desain Carabiner #02 Heritage — Depan &amp; Belakang"
-                  data-zoom-type="carabiner">
+                  data-zoom-caption="Desain Carabiner #02 Heritage — Depan &amp; Belakang" data-zoom-type="carabiner">
                   <img src="assets/images/carabiner-heritage.jpg?v=31"
                     alt="Desain Carabiner Keychain Opsi 02 Heritage Tampak Depan dan Belakang" width="1800"
                     height="1344" loading="lazy" class="carabiner-design-img js-img-fallback" data-source="client"
@@ -657,10 +658,8 @@
             </div>
 
             <div class="btn-row">
-              <a class="btn btn--primary js-wa-order" href="#paket"
-                data-order-pkg="bundling"
-                data-order-design="heritage"
-                data-stock-cta="design-heritage"
+              <a class="btn btn--primary js-wa-order" href="#paket" data-order-pkg="bundling"
+                data-order-design="heritage" data-stock-cta="design-heritage"
                 data-wa-message="Halo Admin! Saya mau Pre-Order Lanyard + Carabiner dengan Desain #02 HERITAGE.">
                 <span class="js-stock-cta-label">Pilih #02 Heritage</span>
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -712,8 +711,7 @@
             <div class="pkg-stock-box" data-stock-pkg="bundling" aria-live="polite">
               <span class="stock-pill is-loading" data-stock-summary="bundling">Memuat stok live...</span>
             </div>
-            <a class="btn btn--primary js-wa-order" href="#cara-pesan"
-              data-order-pkg="bundling"
+            <a class="btn btn--primary js-wa-order" href="#cara-pesan" data-order-pkg="bundling"
               data-stock-cta="pkg-bundling"
               data-wa-message="Halo Admin! Saya mau Pre-Order *Paket Bundling (Lanyard + Carabiner)*. Pilihan desain saya: #01 Topographic / #02 Heritage.">
               <span class="js-stock-cta-label">Pre-Order Paket Bundling</span>
@@ -733,8 +731,9 @@
           <!-- KARTU 2: LANYARD SAJA -->
           <article class="card card--plan span-4" data-pkg-card="lanyard">
             <div class="package-media m-zoom">
-              <img src="assets/images/bundle.png?v=31" alt="Foto Produk Lanyard 2 Sisi #01 Topographic &amp; #02 Heritage Telkom University Jakarta" width="1560"
-                height="1344" loading="lazy" class="package-img package-img--contain js-img-fallback"
+              <img src="assets/images/bundle.png?v=31"
+                alt="Foto Produk Lanyard 2 Sisi #01 Topographic &amp; #02 Heritage Telkom University Jakarta"
+                width="1560" height="1344" loading="lazy" class="package-img package-img--contain js-img-fallback"
                 data-source="client" data-subject="product" data-fallback-label="bundle.png" />
             </div>
             <h3>Lanyard Saja</h3>
@@ -747,17 +746,15 @@
               <span class="stock-pill is-loading" data-stock-sku="lanyard_topographic">#01 Topographic: ...</span>
               <span class="stock-pill is-loading" data-stock-sku="lanyard_heritage">#02 Heritage: ...</span>
             </div>
-            <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
-              data-order-pkg="lanyard"
-              data-stock-cta="pkg-lanyard"
-              data-wa-message="Halo Admin! Saya mau Pre-Order paket *Lanyard Saja*.">
+            <a class="btn btn--secondary js-wa-order" href="#cara-pesan" data-order-pkg="lanyard"
+              data-stock-cta="pkg-lanyard" data-wa-message="Halo Admin! Saya mau Pre-Order paket *Lanyard Saja*.">
               <span class="js-stock-cta-label">Pesan Lanyard Saja</span>
             </a>
             <ul class="checks">
               <li>Bebas pilih varian desain #01 Topographic atau #02 Heritage</li>
               <li>Cetak full-color 2 sisi (Front &amp; Back) tajam dan halus</li>
               <li>Material tisu lembut yang nyaman dipakai seharian di kampus</li>
-              <li>Pengambilan langsung saat Acara Market Day (3 Desember 2026)</li>
+              <li><span>Pengambilan langsung saat Acara Market Day (<span data-config="pickupDate">3 Desember 2026</span>)</span></li>
             </ul>
           </article>
 
@@ -779,8 +776,7 @@
               <span class="stock-pill is-loading" data-stock-sku="carabiner_topographic">#01 Topographic: ...</span>
               <span class="stock-pill is-loading" data-stock-sku="carabiner_heritage">#02 Heritage: ...</span>
             </div>
-            <a class="btn btn--secondary js-wa-order" href="#cara-pesan"
-              data-order-pkg="carabiner"
+            <a class="btn btn--secondary js-wa-order" href="#cara-pesan" data-order-pkg="carabiner"
               data-stock-cta="pkg-carabiner"
               data-wa-message="Halo Admin Clipsi! Saya mau Pre-Order paket *Carabiner Saja*. Pilihan desain carabiner saya: #01 Topographic / #02 Heritage.">
               <span class="js-stock-cta-label">Pesan Carabiner Saja</span>
@@ -789,7 +785,7 @@
               <li>Bebas pilih 2 opsi desain: #01 Topographic atau #02 Heritage</li>
               <li>Tali strap cetak full-color 2 sisi dengan pengait logam hitam kokoh</li>
               <li>Pegas pengunci rapat &amp; ring gantungan untuk kunci kos/motor dan flashdisk</li>
-              <li>Pengambilan langsung saat Acara Market Day (3 Desember 2026)</li>
+              <li><span>Pengambilan langsung saat Acara Market Day (<span data-config="pickupDate">3 Desember 2026</span>)</span></li>
             </ul>
           </article>
         </div>
@@ -806,8 +802,7 @@
               </p>
             </div>
             <div class="btn-row">
-              <a class="btn btn--primary js-wa-order" href="#cara-pesan"
-                data-wa-only="true"
+              <a class="btn btn--primary js-wa-order" href="#cara-pesan" data-wa-only="true"
                 data-wa-message="Halo Admin Clipsi! Kami ingin berkonsultasi mengenai *Pesanan Bulk/Custom* untuk HIMA / Panitia Event.">
                 Hubungi Admin Clipsi
                 <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
@@ -816,8 +811,8 @@
                 </svg>
               </a>
               <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO"
-                data-web-label="Form Pre-Order Web" data-legacy-label="Buka Google Form PO"
-                target="_blank" rel="noopener noreferrer">
+                data-web-label="Form Pre-Order Web" data-legacy-label="Buka Google Form PO" target="_blank"
+                rel="noopener noreferrer">
                 Form Pre-Order Web
               </a>
             </div>
@@ -863,7 +858,8 @@
               </tr>
               <tr>
                 <th scope="row">Biaya Pengiriman</th>
-                <td class="is-ours"><strong>Gratis ambil langsung</strong> saat Acara Market Day (3 Desember 2026)</td>
+                <td class="is-ours"><strong>Gratis ambil langsung</strong> saat Acara Market Day (<span
+                    data-config="pickupDate">3 Desember 2026</span>)</td>
                 <td>Wajib bayar ongkir ekspedisi online per transaksi</td>
                 <td>Tergantung lokasi vendor dan minimal kuota pengiriman</td>
               </tr>
@@ -928,7 +924,7 @@
             <span class="step-num">02</span>
             <h3>Isi form langsung di web</h3>
             <p data-web-text="Cukup isi Nama &amp; Nomor HP/WhatsApp langsung pada form di website ini tanpa perlu daftar akun atau pindah halaman."
-               data-legacy-text="Lengkapi data diri dan detail pesananmu melalui tautan Google Form / Linktree atau langsung lewat chat WhatsApp Admin.">
+              data-legacy-text="Lengkapi data diri dan detail pesananmu melalui tautan Google Form / Linktree atau langsung lewat chat WhatsApp Admin.">
               Cukup isi Nama &amp; Nomor HP/WhatsApp langsung pada form di website ini tanpa perlu daftar akun atau
               pindah halaman.
             </p>
@@ -938,7 +934,7 @@
             <span class="step-num">03</span>
             <h3>Bayar via QRIS &amp; konfirmasi</h3>
             <p data-web-text="Selesaikan pembayaran lewat QRIS / rekening yang tampil di layar. Admin Clipsi akan mengonfirmasi pesanan ke WhatsApp-mu dalam 1x24 jam."
-               data-legacy-text="Lakukan pembayaran DP atau langsung lunas secara cashless lewat QRIS maupun E-Wallet favoritmu, lalu unggah bukti bayar.">
+              data-legacy-text="Lakukan pembayaran DP atau langsung lunas secara cashless lewat QRIS maupun E-Wallet favoritmu, lalu unggah bukti bayar.">
               Selesaikan pembayaran lewat QRIS / rekening yang tampil di layar. Admin Clipsi akan mengonfirmasi pesanan
               ke WhatsApp-mu dalam 1x24 jam.
             </p>
@@ -1051,8 +1047,7 @@
               Masih punya pertanyaan lain soal sistem Pre-Order atau pesanan kolektif angkatan? Langsung hubungi Admin
               kami via WhatsApp.
             </p>
-            <a class="link js-wa-order" href="#contact"
-              data-wa-only="true"
+            <a class="link js-wa-order" href="#contact" data-wa-only="true"
               data-wa-message="Halo Admin Clipsi, saya ingin bertanya seputar Pre-Order Lanyard + Carabiner.">
               Tanya Admin via WhatsApp
             </a>
@@ -1072,8 +1067,10 @@
                 <div class="faq__body">
                   <p>
                     Pre-Order berarti kamu memesan dan membayar selama periode pemesanan dibuka (hingga <strong
-                      data-config="poCloseDate">2 Desember 2026</strong>), kemudian produk diproduksi serentak sesuai jumlah
-                    pesanan. Ikut Pre-Order dapat memastikan kamu mendapat slot Early Bird dan bebas memilih varian desain
+                      data-config="poCloseDate">2 Desember 2026</strong>), kemudian produk diproduksi serentak sesuai
+                    jumlah
+                    pesanan. Ikut Pre-Order dapat memastikan kamu mendapat slot Early Bird dan bebas memilih varian
+                    desain
                     tanpa takut kehabisan.
                   </p>
                 </div>
@@ -1092,7 +1089,8 @@
               <div class="faq__content">
                 <div class="faq__body">
                   <p>
-                    Estimasi produksi vendor memakan waktu sekitar <strong data-config="productionEstimate">Sesuai Jadwal
+                    Estimasi produksi vendor memakan waktu sekitar <strong data-config="productionEstimate">Sesuai
+                      Jadwal
                       Produksi</strong> setelah PO ditutup. Pengambilan barang dilakukan langsung <strong>gratis
                       ongkir</strong> di <strong data-config="codLocation">Stand Acara Market Day (3 Desember
                       2026)</strong>.
@@ -1115,7 +1113,8 @@
                   <p>
                     Pembayaran dilakukan secara praktis, non-tunai (cashless), dan <strong>langsung lunas</strong>
                     melalui <strong>QRIS</strong>, <strong>E-Wallet</strong> (GoPay, OVO, DANA, ShopeePay), maupun
-                    <strong>Bank Jago</strong> (<span data-config="dpPolicy">Bayar Lunas Langsung via QRIS / E-Wallet / Bank Jago</span>).
+                    <strong>Bank Jago</strong> (<span data-config="dpPolicy">Bayar Lunas Langsung via QRIS / E-Wallet /
+                      Bank Jago</span>).
                   </p>
                 </div>
               </div>
@@ -1134,7 +1133,8 @@
                 <div class="faq__body">
                   <p>
                     Bisa. Selain <strong>Paket Bundling (Lanyard + Carabiner)</strong> yang paling hemat (<span
-                      data-config="priceBundling">Rp 30.000</span>), kamu juga bebas memesan <strong>Lanyard Saja</strong>
+                      data-config="priceBundling">Rp 30.000</span>), kamu juga bebas memesan <strong>Lanyard
+                      Saja</strong>
                     (<span data-config="priceLanyard">Rp 20.000</span>) atau <strong>Carabiner Saja</strong> (<span
                       data-config="priceCarabiner">Rp 15.000</span>).
                   </p>
@@ -1154,8 +1154,10 @@
               <div class="faq__content">
                 <div class="faq__body">
                   <p>
-                    Kami memberikan <strong>Garansi Tukar Produk Baru</strong> apabila ditemukan cacat cetak atau kerusakan
-                    produksi dari vendor saat barang diterima. Cukup sampaikan saat COD atau hubungi WhatsApp Admin maksimal
+                    Kami memberikan <strong>Garansi Tukar Produk Baru</strong> apabila ditemukan cacat cetak atau
+                    kerusakan
+                    produksi dari vendor saat barang diterima. Cukup sampaikan saat COD atau hubungi WhatsApp Admin
+                    maksimal
                     <strong data-config="warrantyClaimWindow">2x24 Jam Sejak COD</strong>.
                   </p>
                 </div>
@@ -1164,7 +1166,8 @@
 
             <div class="faq__item">
               <button type="button" class="faq__trigger" aria-expanded="false">
-                <span class="faq__question">6. Bagaimana cara memesan jumlah banyak (bulk) untuk HIMA atau panitia event?</span>
+                <span class="faq__question">6. Bagaimana cara memesan jumlah banyak (bulk) untuk HIMA atau panitia
+                  event?</span>
                 <span class="faq__icon" aria-hidden="true">
                   <svg viewBox="0 0 16 16">
                     <path d="M4 6l4 4 4-4" />
@@ -1174,7 +1177,8 @@
               <div class="faq__content">
                 <div class="faq__body">
                   <p>
-                    Pengurus HIMA, panitia PKKMB, atau organisasi mahasiswa yang ingin memesan secara kolektif dapat menekan
+                    Pengurus HIMA, panitia PKKMB, atau organisasi mahasiswa yang ingin memesan secara kolektif dapat
+                    menekan
                     tombol <strong>Hubungi Admin Clipsi</strong> untuk mendapatkan harga khusus partai besar.
                   </p>
                 </div>
@@ -1199,22 +1203,21 @@
             <p class="t-label muted">Pre-Order · Clipsi</p>
             <h2 id="close-h">Amankan Lanyard + Carabiner milikmu sekarang</h2>
             <p class="t-lead">
-              Pesan langsung di website ini sebelum <strong data-config="poCloseDate">2 Desember 2026</strong>, dan ikuti update kami di Instagram <strong
-                data-config="instagramHandle">@clipsi.studio</strong>.
+              Pesan langsung di website ini sebelum <strong data-config="poCloseDate">2 Desember 2026</strong>, dan
+              ikuti update kami di Instagram <strong data-config="instagramHandle">@clipsi.studio</strong>.
             </p>
           </div>
           <div class="btn-row">
-            <a class="btn btn--primary js-wa-order" href="#paket"
+            <a class="btn btn--primary js-wa-order" href="#paket" data-stock-cta="global-order"
               data-web-label="Pre-Order Sekarang" data-legacy-label="Pre-Order via WhatsApp"
               data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner">
-              <span class="js-btn-label">Pre-Order Sekarang</span>
+              <span class="js-btn-label js-stock-cta-label">Pre-Order Sekarang</span>
               <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path class="m-arrow__stem" d="M1 6h8" />
                 <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
               </svg>
             </a>
-            <a class="btn btn--secondary js-wa-order" href="#contact"
-              data-wa-only="true"
+            <a class="btn btn--secondary js-wa-order" href="#contact" data-wa-only="true"
               data-wa-message="Halo Admin Clipsi, saya ingin bertanya seputar Pre-Order Lanyard + Carabiner.">
               Tanya Admin Clipsi
             </a>
@@ -1222,8 +1225,9 @@
         </div>
 
         <div class="close__media catalog-showcase-media m-zoom">
-          <img src="assets/images/lanyard-catalog.png?v=31" alt="Katalog 2 Opsi Desain Lanyard Telkom University (#01 Topographic &amp; #02 Heritage)"
-            width="2048" height="680" loading="lazy" data-source="client" data-subject="product" />
+          <img src="assets/images/lanyard-catalog.png?v=31"
+            alt="Katalog 2 Opsi Desain Lanyard Telkom University (#01 Topographic &amp; #02 Heritage)" width="2048"
+            height="680" loading="lazy" data-source="client" data-subject="product" />
         </div>
       </div>
 
@@ -1271,8 +1275,7 @@
             <h4>Sosial &amp; Kontak</h4>
             <ul>
               <li>
-                <a href="#paket" class="js-wa-order"
-                  data-wa-only="true"
+                <a href="#paket" class="js-wa-order" data-wa-only="true"
                   data-wa-message="Halo Admin Clipsi, saya mau tanya info PO Lanyard + Carabiner.">
                   WA: <span data-config="whatsappDisplay">Admin Clipsi</span>
                 </a>
@@ -1310,7 +1313,8 @@
       <!-- Header Modal -->
       <div class="order-modal__header">
         <div>
-          <span class="t-label muted">Pre-Order Dibuka · Batas PO: <span data-config="poCloseDate">2 Desember 2026</span> · Tanpa Perlu Akun</span>
+          <span class="t-label muted"><span data-po-status-text>Pre-Order Dibuka</span> · Batas PO: <span
+              data-config="poCloseDate">2 Desember 2026</span> · Tanpa Perlu Akun</span>
           <h3 id="orderModalTitle">Formulir Pemesanan Clipsi</h3>
         </div>
         <button type="button" class="order-modal__close" data-close-order-modal aria-label="Tutup formulir pemesanan">
@@ -1323,12 +1327,12 @@
 
       <!-- Navigasi Tab Modal: Buat Pesanan vs Cek Riwayat Pesanan -->
       <div class="order-modal__tabs" id="orderModalTabs" role="tablist" aria-label="Mode Pemesanan">
-        <button type="button" class="order-modal__tab is-active" role="tab" aria-selected="true"
-          data-modal-tab="order" id="tabBtnOrder">
+        <button type="button" class="order-modal__tab is-active" role="tab" aria-selected="true" data-modal-tab="order"
+          id="tabBtnOrder">
           Buat Pesanan Baru
         </button>
-        <button type="button" class="order-modal__tab" role="tab" aria-selected="false"
-          data-modal-tab="history" id="tabBtnHistory">
+        <button type="button" class="order-modal__tab" role="tab" aria-selected="false" data-modal-tab="history"
+          id="tabBtnHistory">
           Cek Riwayat Pesanan
         </button>
       </div>
@@ -1339,7 +1343,8 @@
         <div class="order-pending-banner" id="pendingOrderBanner" hidden>
           <div class="order-pending-banner__info">
             <strong id="pendingBannerTitle">Pesanan menunggu upload bukti bayar</strong>
-            <span id="pendingBannerSub">Klik tombol di samping untuk melanjutkan pembayaran &amp; unggah bukti transfer.</span>
+            <span id="pendingBannerSub">Klik tombol di samping untuk melanjutkan pembayaran &amp; unggah bukti
+              transfer.</span>
           </div>
           <div class="order-pending-banner__actions">
             <button type="button" class="btn btn--primary order-pending-banner__btn" id="resumePendingFromFormBtn">
@@ -1350,6 +1355,13 @@
             </button>
           </div>
         </div>
+        <!-- Banner Info Bila PO Sedang Ditutup Admin (Tab Stok: po_status = CLOSED) -->
+        <div class="order-po-closed-banner" id="orderPoClosedBanner" role="status" hidden>
+          <strong>Pre-Order Clipsi Sedang Ditutup</strong>
+          <span>Pemesanan baru sementara ditutup oleh Admin. Jika sudah pernah memesan, silakan buka tab <em>Cek Riwayat
+              Pesanan</em> di atas.</span>
+        </div>
+
         <!-- Pilihan Paket -->
         <div class="order-field">
           <div class="order-label-row">
@@ -1372,7 +1384,8 @@
               <input type="radio" name="packageType" value="lanyard" />
               <span class="order-pkg-option__top">
                 <strong>Lanyard Saja</strong>
-                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="lanyard" hidden>Habis</span>
+                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="lanyard"
+                  hidden>Habis</span>
               </span>
               <span class="order-pkg-option__desc">Tali Lanyard 2 Sisi</span>
               <span class="order-pkg-option__price" data-config="priceLanyard">Rp 20.000</span>
@@ -1383,7 +1396,8 @@
               <input type="radio" name="packageType" value="carabiner" />
               <span class="order-pkg-option__top">
                 <strong>Carabiner Saja</strong>
-                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="carabiner" hidden>Habis</span>
+                <span class="order-pkg-badge order-pkg-badge--soldout" data-modal-pkg-badge="carabiner"
+                  hidden>Habis</span>
               </span>
               <span class="order-pkg-option__desc">Keychain Carabiner</span>
               <span class="order-pkg-option__price" data-config="priceCarabiner">Rp 15.000</span>
@@ -1412,7 +1426,8 @@
             <span class="order-stock-hint" id="carabinerStockHint"></span>
             <div class="order-bundle-notice" id="carabinerBundleOnlyNotice" hidden>
               <span class="order-bundle-notice__text" id="carabinerBundleOnlyText"></span>
-              <button type="button" class="order-bundle-notice__btn" id="switchToBundleBtn">Pindah ke Bundling →</button>
+              <button type="button" class="order-bundle-notice__btn" id="switchToBundleBtn">Pindah ke Bundling
+                →</button>
             </div>
           </div>
         </div>
@@ -1420,14 +1435,16 @@
         <!-- Jumlah & Metode Pembayaran -->
         <div class="order-row-2">
           <div class="order-field">
-            <label class="order-label" for="orderQty" id="orderQtyLabel">Jumlah Pesanan (Maks. 5) <span class="req">*</span></label>
+            <label class="order-label" for="orderQty" id="orderQtyLabel">Jumlah Pesanan (Maks. 5) <span
+                class="req">*</span></label>
             <div class="order-qty-control">
               <button type="button" class="order-qty-btn" id="qtyMinus" aria-label="Kurangi jumlah">−</button>
               <input type="number" class="order-input order-qty-input" id="orderQty" name="quantity" value="1" min="1"
                 max="5" required />
               <button type="button" class="order-qty-btn" id="qtyPlus" aria-label="Tambah jumlah">+</button>
             </div>
-            <span class="order-hint" id="orderQtyHint">Batas maksimal 5 item per pesanan (lebih dari 5, hubungi Admin Clipsi).</span>
+            <span class="order-hint" id="orderQtyHint">Batas maksimal 5 item per pesanan (lebih dari 5, hubungi Admin
+              Clipsi).</span>
           </div>
 
           <div class="order-field">
@@ -1459,7 +1476,8 @@
           <div class="order-field">
             <label class="order-label" for="pickupMethod">Metode Pengambilan <span class="req">*</span></label>
             <select class="order-select" id="pickupMethod" name="pickupMethod">
-              <option value="Ambil saat Acara Market Day (3 Desember 2026)">Ambil saat Acara Market Day (3 Desember 2026)</option>
+              <option value="Ambil saat Acara Market Day (3 Desember 2026)">Ambil saat Acara Market Day (3 Desember
+                2026)</option>
             </select>
           </div>
 
@@ -1512,7 +1530,8 @@
               <span class="order-status-pill" id="orderStatusPill">Status: Menunggu Pembayaran</span>
             </div>
             <p id="successConfirmNotice">
-              Silakan selesaikan pembayaran via QRIS / Rekening di bawah ini, lalu <strong>unggah bukti pembayaran</strong> untuk memvalidasi pesanan Anda.
+              Silakan selesaikan pembayaran via QRIS / Rekening di bawah ini, lalu <strong>unggah bukti
+                pembayaran</strong> untuk memvalidasi pesanan Anda.
             </p>
           </div>
         </div>
@@ -1558,7 +1577,8 @@
             <span class="badge">Cashless</span>
           </div>
           <p class="order-payment-note">
-            Scan <strong>QRIS</strong> di bawah ini (nominal otomatis terisi di semua M-Banking &amp; E-Wallet) atau transfer ke rekening berikut:
+            Scan <strong>QRIS</strong> di bawah ini (nominal otomatis terisi di semua M-Banking &amp; E-Wallet) atau
+            transfer ke rekening berikut:
           </p>
 
           <div class="order-payment-grid">
@@ -1568,11 +1588,14 @@
                 <img id="paymentQrisImg" src="assets/images/qris-clipsi.png?v=16" alt="Kode QRIS Pembayaran Clipsi" />
                 <div class="order-qris-placeholder" id="paymentQrisFallback" hidden>
                   <svg viewBox="0 0 64 64" aria-hidden="true">
-                    <rect x="6" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="6" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor"
+                      stroke-width="4" />
                     <rect x="12" y="12" width="8" height="8" fill="currentColor" />
-                    <rect x="38" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="38" y="6" width="20" height="20" rx="2" fill="none" stroke="currentColor"
+                      stroke-width="4" />
                     <rect x="44" y="12" width="8" height="8" fill="currentColor" />
-                    <rect x="6" y="38" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="4" />
+                    <rect x="6" y="38" width="20" height="20" rx="2" fill="none" stroke="currentColor"
+                      stroke-width="4" />
                     <rect x="12" y="44" width="8" height="8" fill="currentColor" />
                     <rect x="38" y="38" width="8" height="8" fill="currentColor" />
                     <rect x="50" y="38" width="8" height="8" fill="currentColor" />
@@ -1583,7 +1606,8 @@
                   <span>Mendukung GoPay, DANA, OVO, ShopeePay &amp; M-Banking</span>
                 </div>
               </div>
-              <a class="order-qris-download" id="paymentQrisDownload" href="assets/images/qris-clipsi.png" download="QRIS-Clipsi.png">
+              <a class="order-qris-download" id="paymentQrisDownload" href="assets/images/qris-clipsi.png"
+                download="QRIS-Clipsi.png">
                 Unduh Gambar QRIS
               </a>
             </div>
@@ -1600,18 +1624,21 @@
             <span class="order-proof-status-tag" id="proofStatusTag">Wajib Validasi</span>
           </div>
           <p class="order-payment-note">
-            Unggah screenshot/foto bukti pembayaran QRIS atau transfer Anda untuk memvalidasi pesanan dan mengaktifkan cetak bukti order (PDF).
+            Unggah screenshot/foto bukti pembayaran QRIS atau transfer Anda untuk memvalidasi pesanan dan mengaktifkan
+            cetak bukti order (PDF).
           </p>
 
           <div class="order-row-2">
             <div class="order-field">
-              <label class="order-label" for="proofSenderInput">Nama Pengirim / Aplikasi Bayar <span class="req">*</span></label>
+              <label class="order-label" for="proofSenderInput">Nama Pengirim / Aplikasi Bayar <span
+                  class="req">*</span></label>
               <input type="text" class="order-input" id="proofSenderInput"
                 placeholder="Contoh: GoPay a.n. Budi / BCA a.n. Budi" />
             </div>
 
             <div class="order-field">
-              <label class="order-label" for="proofFileInput">File Screenshot Bukti Bayar <span class="req">*</span></label>
+              <label class="order-label" for="proofFileInput">File Screenshot Bukti Bayar <span
+                  class="req">*</span></label>
               <label class="order-upload-Zone" id="proofUploadZone" for="proofFileInput">
                 <input type="file" id="proofFileInput" accept="image/*" hidden />
                 <span class="order-upload-Zone__icon" aria-hidden="true">
@@ -1649,32 +1676,36 @@
 
         <!-- Info Kunci Tombol Sebelum Bukti Pembayaran Diverifikasi -->
         <p class="order-footer-lock-hint" id="footerLockHint">
-          Selesaikan unggah bukti bayar dan klik <strong>Verifikasi &amp; Kirim Bukti Pembayaran</strong> di atas terlebih dahulu untuk mengaktifkan tombol di bawah ini.
+          Selesaikan unggah bukti bayar dan klik <strong>Verifikasi &amp; Kirim Bukti Pembayaran</strong> di atas
+          terlebih dahulu untuk mengaktifkan tombol di bawah ini.
         </p>
 
         <div class="order-modal__footer order-modal__footer--done">
           <button type="button" class="btn btn--secondary" id="orderAgainBtn" disabled>Buat Pesanan Baru</button>
           <button type="button" class="btn btn--pdf" id="downloadPdfBtn" disabled>
             <svg class="btn-pdf__icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M6 6V3.5A1.5 1.5 0 0 1 7.5 2h5A1.5 1.5 0 0 1 14 3.5V6m-8 8H4.5A1.5 1.5 0 0 1 3 12.5v-4A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v5.5A1.5 1.5 0 0 1 12.5 18h-5A1.5 1.5 0 0 1 6 16.5V11Z"
+              <path
+                d="M6 6V3.5A1.5 1.5 0 0 1 7.5 2h5A1.5 1.5 0 0 1 14 3.5V6m-8 8H4.5A1.5 1.5 0 0 1 3 12.5v-4A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v5.5A1.5 1.5 0 0 1 12.5 18h-5A1.5 1.5 0 0 1 6 16.5V11Z"
                 fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             <span>Cetak Bukti Order (PDF)</span>
           </button>
-          <button type="button" class="btn btn--primary" id="finishOrderBtn" disabled>Selesai &amp; Kembali ke Web</button>
+          <button type="button" class="btn btn--primary" id="finishOrderBtn" disabled>Selesai &amp; Kembali ke
+            Web</button>
         </div>
       </div>
 
       <!-- TAB 2: CEK RIWAYAT PEMBELIAN CUSTOMER (Berdasarkan Nomor WhatsApp) -->
       <div class="order-modal__body order-history-view" id="clipsiOrderHistory" hidden>
         <div class="order-history-search-box">
-          <label class="order-label" for="historyPhoneInput">Masukkan Nomor HP / WhatsApp Saat Memesan <span class="req">*</span></label>
+          <label class="order-label" for="historyPhoneInput">Masukkan Nomor HP / WhatsApp Saat Memesan <span
+              class="req">*</span></label>
           <p class="order-hint">
             Lihat daftar pesanan yang pernah Anda buat beserta status pesanan terbarunya dari Admin Clipsi.
           </p>
           <div class="order-history-search-row">
-            <input type="tel" class="order-input" id="historyPhoneInput"
-              placeholder="Contoh: 081234567890" inputmode="tel" autocomplete="tel" />
+            <input type="tel" class="order-input" id="historyPhoneInput" placeholder="Contoh: 081234567890"
+              inputmode="tel" autocomplete="tel" />
             <button type="button" class="btn btn--primary order-history-search-btn" id="searchHistoryBtn">
               <span class="js-history-btn-text">Cari Pesanan</span>
             </button>
@@ -1685,7 +1716,8 @@
         <!-- Tempat Menampilkan Hasil Riwayat Pesanan -->
         <div class="order-history-results" id="historyResultsList">
           <div class="order-history-empty">
-            Masukkan nomor WhatsApp Anda di atas lalu klik <strong>Cari Pesanan</strong> untuk melihat riwayat pembelian.
+            Masukkan nomor WhatsApp Anda di atas lalu klik <strong>Cari Pesanan</strong> untuk melihat riwayat
+            pembelian.
           </div>
         </div>
       </div>
@@ -1741,9 +1773,9 @@
        MOBILE ACTION BAR (Tampil di Layar HP < 640px, Sesuai Standar Taste-Skill)
        ===================================================================== -->
   <nav class="actionbar" aria-label="Aksi Cepat Pre-Order">
-    <a class="btn btn--primary js-wa-order" href="#paket"
+    <a class="btn btn--primary js-wa-order" href="#paket" data-stock-cta="global-order"
       data-wa-message="Halo Admin, saya mau Pre-Order Lanyard + Carabiner">
-      Pre-Order Sekarang
+      <span class="js-stock-cta-label">Pre-Order Sekarang</span>
     </a>
     <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO" target="_blank"
       rel="noopener noreferrer">
@@ -1757,7 +1789,7 @@
   <script type="module" src="assets/layout/layout.js"></script>
   <script type="module" src="assets/diagrams/mount.js"></script>
   <script src="js/qris-dynamic.js?v=23"></script>
-  <script src="js/main.js?v=37"></script>
+  <script src="js/main.js?v=42"></script>
 </body>
 
 </html>
