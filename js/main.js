@@ -77,8 +77,9 @@ const CONFIG = {
   // 7. MANAJEMEN STOK REAL-TIME (Total 60 pcs: 15 pcs per warna per produk)
   stock: {
     enabled: true,
-    lowStockThreshold: 3, // Tampilkan indikator "Hampir Habis" saat sisa <= 3 pcs
-    refreshTtlMs: 15000,  // Cache ringan 15 detik; tetap refresh live saat buka modal & sebelum checkout
+    lowStockThreshold: 3,            // Tampilkan indikator "Hampir Habis" saat sisa <= 3 pcs
+    carabinerBundleOnlyThreshold: 3, // Otomatis kunci varian Carabiner khusus Paket Bundling saat sisa <= 3 pcs (selama Lanyard masih ada)
+    refreshTtlMs: 15000,             // Cache ringan 15 detik; tetap refresh live saat buka modal & sebelum checkout
     initial: {
       lanyard_topographic: 15,
       lanyard_heritage: 15,
@@ -237,6 +238,9 @@ function initDirectWebOrder() {
   const modalLiveStockStatus = document.getElementById("modalLiveStockStatus");
   const lanyardStockHint = document.getElementById("lanyardStockHint");
   const carabinerStockHint = document.getElementById("carabinerStockHint");
+  const carabinerBundleOnlyNotice = document.getElementById("carabinerBundleOnlyNotice");
+  const carabinerBundleOnlyText = document.getElementById("carabinerBundleOnlyText");
+  const switchToBundleBtn = document.getElementById("switchToBundleBtn");
   const paymentScheme = document.getElementById("paymentScheme");
   const nameInput = document.getElementById("customerName");
   const phoneInput = document.getElementById("customerPhone");
@@ -508,6 +512,7 @@ function initDirectWebOrder() {
   const STOCK_CFG = CONFIG.stock || {};
   const STOCK_ENABLED = STOCK_CFG.enabled !== false;
   const LOW_STOCK_THRESHOLD = Number(STOCK_CFG.lowStockThreshold) || 3;
+  const CARABINER_BUNDLE_ONLY_THRESHOLD = Math.max(0, Number(STOCK_CFG.carabinerBundleOnlyThreshold ?? 3));
   const STOCK_TTL_MS = Number(STOCK_CFG.refreshTtlMs) || 15000;
   const DEFAULT_INITIAL_STOCK = {
     lanyard_topographic: Number(STOCK_CFG.initial?.lanyard_topographic ?? 15),
@@ -595,6 +600,17 @@ function initDirectWebOrder() {
     return Math.max(0, Math.floor(Number(stockState.remaining[skuKey]) || 0));
   };
 
+  // Opsi 2: Varian Carabiner yang sisanya <= 3 pcs otomatis dikunci khusus Paket Bundling 2-in-1
+  // (hanya berlaku selama stok Lanyard masih tersedia > 0 agar stok carabiner tidak pernah terkunci mati)
+  const isCarabinerBundleOnly = (skuKey) => {
+    if (!STOCK_ENABLED || !stockState.isSynced || CARABINER_BUNDLE_ONLY_THRESHOLD <= 0) return false;
+    if (!skuKey || !skuKey.startsWith("carabiner_")) return false;
+    const rem = getRemainingStock(skuKey);
+    if (rem <= 0 || rem > CARABINER_BUNDLE_ONLY_THRESHOLD) return false;
+    const totalLanyard = getRemainingStock("lanyard_topographic") + getRemainingStock("lanyard_heritage");
+    return totalLanyard > 0;
+  };
+
   const getStockSummary = () => {
     const lanTopo = getRemainingStock("lanyard_topographic");
     const lanHeri = getRemainingStock("lanyard_heritage");
@@ -603,6 +619,12 @@ function initDirectWebOrder() {
     const totalLanyard = lanTopo + lanHeri;
     const totalCarabiner = carTopo + carHeri;
     const maxBundling = Math.min(totalLanyard, totalCarabiner);
+    const carTopoBundleOnly = isCarabinerBundleOnly("carabiner_topographic");
+    const carHeriBundleOnly = isCarabinerBundleOnly("carabiner_heritage");
+    const carTopoStandalone = carTopoBundleOnly ? 0 : carTopo;
+    const carHeriStandalone = carHeriBundleOnly ? 0 : carHeri;
+    const totalCarabinerStandalone = carTopoStandalone + carHeriStandalone;
+    const carabinerAllBundleOnly = totalCarabiner > 0 && totalCarabinerStandalone === 0;
     return {
       lanTopo,
       lanHeri,
@@ -610,11 +632,17 @@ function initDirectWebOrder() {
       carHeri,
       totalLanyard,
       totalCarabiner,
+      carTopoBundleOnly,
+      carHeriBundleOnly,
+      carTopoStandalone,
+      carHeriStandalone,
+      totalCarabinerStandalone,
+      carabinerAllBundleOnly,
       maxBundling,
       totalAll: totalLanyard + totalCarabiner,
       bundlingAvailable: maxBundling > 0,
       lanyardAvailable: totalLanyard > 0,
-      carabinerAvailable: totalCarabiner > 0
+      carabinerAvailable: totalCarabinerStandalone > 0
     };
   };
 
@@ -624,7 +652,9 @@ function initDirectWebOrder() {
       return getRemainingStock(resolveSkuKey("lanyard", lanyardVal));
     }
     if (pkgVal === "carabiner") {
-      return getRemainingStock(resolveSkuKey("carabiner", carabinerVal));
+      const carKey = resolveSkuKey("carabiner", carabinerVal);
+      if (isCarabinerBundleOnly(carKey)) return 0;
+      return getRemainingStock(carKey);
     }
     const lanRem = getRemainingStock(resolveSkuKey("lanyard", lanyardVal));
     const carRem = getRemainingStock(resolveSkuKey("carabiner", carabinerVal));
@@ -634,13 +664,13 @@ function initDirectWebOrder() {
   const setPillVisual = (el, text, mode) => {
     if (!el) return;
     el.textContent = text;
-    el.classList.remove("is-loading", "is-low", "is-out");
-    if (mode === "loading" || mode === "low" || mode === "out") {
+    el.classList.remove("is-loading", "is-low", "is-out", "is-bundle-only");
+    if (mode === "loading" || mode === "low" || mode === "out" || mode === "bundle-only") {
       el.classList.add(`is-${mode}`);
     }
   };
 
-  const setCtaAvailability = (selector, isAvailable, defaultLabel, soldOutLabel = "Stok Habis") => {
+  const setCtaAvailability = (selector, isAvailable, defaultLabel, soldOutLabel = "Stok Habis", { bundleRedirect = false } = {}) => {
     document.querySelectorAll(selector).forEach((btn) => {
       if (!btn.dataset.defaultCtaLabel) {
         const labelNode = btn.querySelector(".js-stock-cta-label");
@@ -653,17 +683,20 @@ function initDirectWebOrder() {
       } else {
         btn.textContent = targetLabel;
       }
-      btn.classList.toggle("is-sold-out", !isAvailable);
-      btn.setAttribute("aria-disabled", String(!isAvailable));
+      btn.dataset.bundleRedirect = bundleRedirect ? "true" : "";
+      btn.classList.toggle("is-sold-out", !isAvailable && !bundleRedirect);
+      btn.setAttribute("aria-disabled", String(!isAvailable && !bundleRedirect));
     });
   };
 
-  const syncSelectWithStock = (selectEl, productType, hintEl) => {
+  const syncSelectWithStock = (selectEl, productType, hintEl, pkgVal = "bundling") => {
     if (!selectEl) return;
     const baseLabels = {
       "#01 Topographic": "#01 Topographic (Hitam-Putih)",
       "#02 Heritage": "#02 Heritage (Merah-Krem)"
     };
+    const isStandaloneCarabiner = productType === "carabiner" && pkgVal === "carabiner";
+    const bundleOnlyList = [];
 
     const options = Array.from(selectEl.options);
     options.forEach((opt) => {
@@ -675,9 +708,20 @@ function initDirectWebOrder() {
         return;
       }
       const rem = getRemainingStock(skuKey);
+      const bundleOnly = productType === "carabiner" && isCarabinerBundleOnly(skuKey);
+      if (bundleOnly) {
+        bundleOnlyList.push({ value: opt.value, rem });
+      }
+
       if (rem <= 0) {
         opt.textContent = `${base} — HABIS`;
         opt.disabled = true;
+      } else if (bundleOnly && isStandaloneCarabiner) {
+        opt.textContent = `${base} — Khusus Bundling (sisa ${rem})`;
+        opt.disabled = true;
+      } else if (bundleOnly) {
+        opt.textContent = `${base} — Sisa ${rem} (Khusus Bundling)`;
+        opt.disabled = false;
       } else if (rem <= LOW_STOCK_THRESHOLD) {
         opt.textContent = `${base} — Sisa ${rem} (Hampir Habis)`;
         opt.disabled = false;
@@ -687,7 +731,7 @@ function initDirectWebOrder() {
       }
     });
 
-    // Bila opsi yang sedang terpilih habis, otomatis pindah ke varian lain yang masih tersedia
+    // Bila opsi yang sedang terpilih habis atau terkunci khusus bundling, otomatis pindah ke varian lain yang tersedia
     const selectedOpt = options.find((o) => o.value === selectEl.value);
     if (selectedOpt && selectedOpt.disabled) {
       const firstAvail = options.find((o) => !o.disabled);
@@ -697,7 +741,7 @@ function initDirectWebOrder() {
     }
 
     if (hintEl) {
-      hintEl.classList.remove("is-low", "is-out");
+      hintEl.classList.remove("is-low", "is-out", "is-bundle-only");
       if (!STOCK_ENABLED || stockState.status === "fallback") {
         hintEl.textContent = "";
       } else if (!stockState.isSynced) {
@@ -705,15 +749,39 @@ function initDirectWebOrder() {
       } else {
         const activeKey = resolveSkuKey(productType, selectEl.value);
         const rem = getRemainingStock(activeKey);
+        const activeBundleOnly = productType === "carabiner" && isCarabinerBundleOnly(activeKey);
         if (rem <= 0) {
           hintEl.textContent = "Stok varian ini habis.";
           hintEl.classList.add("is-out");
+        } else if (activeBundleOnly && isStandaloneCarabiner) {
+          hintEl.textContent = `Tersisa ${rem} pcs — khusus Paket Bundling 2-in-1.`;
+          hintEl.classList.add("is-bundle-only");
+        } else if (activeBundleOnly) {
+          hintEl.textContent = `Sisa ${rem} pcs — Eksklusif di Paket Bundling 2-in-1`;
+          hintEl.classList.add("is-bundle-only");
         } else if (rem <= LOW_STOCK_THRESHOLD) {
           hintEl.textContent = `Hampir habis — tersisa ${rem} pcs`;
           hintEl.classList.add("is-low");
         } else {
           hintEl.textContent = `Tersedia — sisa ${rem} pcs`;
         }
+      }
+    }
+
+    // Tampilkan banner pintasan "Pindah ke Bundling" saat user pilih Carabiner Saja dan ada varian yg khusus bundling
+    if (productType === "carabiner" && carabinerBundleOnlyNotice && carabinerBundleOnlyText) {
+      const s = getStockSummary();
+      if (isStandaloneCarabiner && stockState.isSynced && bundleOnlyList.length > 0 && s.bundlingAvailable) {
+        const summaryText = bundleOnlyList
+          .map((item) => `${item.value} (sisa ${item.rem} pcs)`)
+          .join(" & ");
+        carabinerBundleOnlyText.textContent = `Carabiner ${summaryText} khusus pembelian Paket Bundling 2-in-1.`;
+        if (switchToBundleBtn) {
+          switchToBundleBtn.dataset.targetCarabiner = bundleOnlyList[0].value;
+        }
+        carabinerBundleOnlyNotice.hidden = false;
+      } else {
+        carabinerBundleOnlyNotice.hidden = true;
       }
     }
   };
@@ -745,8 +813,14 @@ function initDirectWebOrder() {
         return;
       }
       const rem = getRemainingStock(skuKey);
+      const bundleOnly = isCarabinerBundleOnly(skuKey);
       if (rem <= 0) {
         setPillVisual(el, `${prefix}: Habis`, "out");
+      } else if (bundleOnly) {
+        const label = isInDesignCard
+          ? `${prefix}: Sisa ${rem} · Khusus Bundling`
+          : `${prefix}: Khusus Bundling (sisa ${rem})`;
+        setPillVisual(el, label, "bundle-only");
       } else if (rem <= LOW_STOCK_THRESHOLD) {
         setPillVisual(el, `${prefix}: Sisa ${rem} pcs`, "low");
       } else {
@@ -773,16 +847,25 @@ function initDirectWebOrder() {
     const bundlingOk = !isReady || s.bundlingAvailable;
     const lanyardOk = !isReady || s.lanyardAvailable;
     const carabinerOk = !isReady || s.carabinerAvailable;
+    const carabinerBundleOnlyAll = isReady && s.carabinerAllBundleOnly && s.bundlingAvailable;
     const topoAnyOk = !isReady || s.lanTopo > 0 || s.carTopo > 0;
     const heriAnyOk = !isReady || s.lanHeri > 0 || s.carHeri > 0;
 
     document.querySelector('[data-pkg-card="bundling"]')?.classList.toggle("is-sold-out", !bundlingOk);
     document.querySelector('[data-pkg-card="lanyard"]')?.classList.toggle("is-sold-out", !lanyardOk);
-    document.querySelector('[data-pkg-card="carabiner"]')?.classList.toggle("is-sold-out", !carabinerOk);
+    document
+      .querySelector('[data-pkg-card="carabiner"]')
+      ?.classList.toggle("is-sold-out", !carabinerOk && !carabinerBundleOnlyAll);
 
     setCtaAvailability('[data-stock-cta="pkg-bundling"]', bundlingOk, "Pre-Order Paket Bundling", "Stok Bundling Habis");
     setCtaAvailability('[data-stock-cta="pkg-lanyard"]', lanyardOk, "Pesan Lanyard Saja", "Stok Lanyard Habis");
-    setCtaAvailability('[data-stock-cta="pkg-carabiner"]', carabinerOk, "Pesan Carabiner Saja", "Stok Carabiner Habis");
+    setCtaAvailability(
+      '[data-stock-cta="pkg-carabiner"]',
+      carabinerOk,
+      "Pesan Carabiner Saja",
+      carabinerBundleOnlyAll ? "Khusus Paket Bundling" : "Stok Carabiner Habis",
+      { bundleRedirect: carabinerBundleOnlyAll }
+    );
     setCtaAvailability('[data-stock-cta="design-topographic"]', topoAnyOk, "Pilih #01 Topographic", "#01 Topographic Habis");
     setCtaAvailability('[data-stock-cta="design-heritage"]', heriAnyOk, "Pilih #02 Heritage", "#02 Heritage Habis");
 
@@ -802,9 +885,14 @@ function initDirectWebOrder() {
     }
 
     const pkgStockMap = {
-      bundling: { available: bundlingOk, count: s.maxBundling, unit: "set" },
-      lanyard: { available: lanyardOk, count: s.totalLanyard, unit: "pcs" },
-      carabiner: { available: carabinerOk, count: s.totalCarabiner, unit: "pcs" }
+      bundling: { available: bundlingOk, count: s.maxBundling, unit: "set", bundleOnlyAll: false },
+      lanyard: { available: lanyardOk, count: s.totalLanyard, unit: "pcs", bundleOnlyAll: false },
+      carabiner: {
+        available: carabinerOk,
+        count: s.totalCarabinerStandalone,
+        unit: "pcs",
+        bundleOnlyAll: carabinerBundleOnlyAll
+      }
     };
 
     pkgOptions.forEach((labelEl) => {
@@ -818,22 +906,34 @@ function initDirectWebOrder() {
 
       radio.disabled = isReady && !meta.available;
       labelEl.classList.toggle("is-sold-out", isReady && !meta.available);
+      labelEl.classList.toggle("is-bundle-only", Boolean(isReady && meta.bundleOnlyAll));
 
       if (badgeEl) {
         if (pkgKey === "bundling") {
           badgeEl.textContent = isReady && !meta.available ? "Habis" : "Hemat";
           badgeEl.classList.toggle("order-pkg-badge--soldout", isReady && !meta.available);
+        } else if (isReady && meta.bundleOnlyAll) {
+          badgeEl.textContent = "Khusus Bundling";
+          badgeEl.classList.remove("order-pkg-badge--soldout");
+          badgeEl.classList.add("order-pkg-badge--bundleonly");
+          badgeEl.hidden = false;
         } else {
+          badgeEl.textContent = "Habis";
+          badgeEl.classList.add("order-pkg-badge--soldout");
+          badgeEl.classList.remove("order-pkg-badge--bundleonly");
           badgeEl.hidden = !(isReady && !meta.available);
         }
       }
 
       if (stockLine) {
-        stockLine.classList.remove("is-low", "is-out");
+        stockLine.classList.remove("is-low", "is-out", "is-bundle-only");
         if (isLoading) {
           stockLine.textContent = "Memuat stok...";
         } else if (!isReady) {
           stockLine.textContent = "Tersedia";
+        } else if (meta.bundleOnlyAll) {
+          stockLine.textContent = "Tersedia di Paket Bundling";
+          stockLine.classList.add("is-bundle-only");
         } else if (!meta.available) {
           stockLine.textContent = "Stok Habis";
           stockLine.classList.add("is-out");
@@ -846,7 +946,7 @@ function initDirectWebOrder() {
       }
     });
 
-    // Jika paket yang sedang tercentang habis, pindah otomatis ke paket lain yang tersedia
+    // Jika paket yang sedang tercentang habis / khusus bundling, pindah otomatis ke paket lain yang tersedia
     const checkedRadio = pkgRadios.find((r) => r.checked);
     if (checkedRadio && checkedRadio.disabled) {
       const nextAvailRadio = pkgRadios.find((r) => !r.disabled);
@@ -855,8 +955,9 @@ function initDirectWebOrder() {
       }
     }
 
-    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint);
-    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint);
+    const activePkg = (pkgRadios.find((r) => r.checked) || pkgRadios[0])?.value || "bundling";
+    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint, activePkg);
+    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint, activePkg);
   };
 
   const applyStockPayload = (payload) => {
@@ -972,8 +1073,8 @@ function initDirectWebOrder() {
       designsRow.classList.toggle("is-single-design", !(showLanyard && showCarabiner));
     }
 
-    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint);
-    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint);
+    syncSelectWithStock(selectLanyard, "lanyard", lanyardStockHint, pkgVal);
+    syncSelectWithStock(selectCarabiner, "carabiner", carabinerStockHint, pkgVal);
 
     const availableNow = getAvailableForSelection(pkgVal, selectLanyard?.value, selectCarabiner?.value);
     const effectiveMaxQty = stockState.isSynced ? Math.min(MAX_ORDER_QTY, availableNow) : MAX_ORDER_QTY;
@@ -1041,6 +1142,22 @@ function initDirectWebOrder() {
   selectLanyard?.addEventListener("change", updateFormState);
   selectCarabiner?.addEventListener("change", updateFormState);
   paymentScheme?.addEventListener("change", updateFormState);
+
+  // Tombol pintasan "Pindah ke Bundling" saat user memilih Carabiner Saja dan ada varian khusus bundling
+  switchToBundleBtn?.addEventListener("click", () => {
+    const bundleRadio = pkgRadios.find((r) => r.value === "bundling");
+    if (!bundleRadio || bundleRadio.disabled) return;
+    bundleRadio.checked = true;
+    const targetCar = switchToBundleBtn.dataset.targetCarabiner || "";
+    updateFormState();
+    if (targetCar && selectCarabiner) {
+      const opt = Array.from(selectCarabiner.options).find((o) => o.value === targetCar && !o.disabled);
+      if (opt) {
+        selectCarabiner.value = targetCar;
+        updateFormState();
+      }
+    }
+  });
   qtyInput?.addEventListener("input", updateFormState);
   qtyInput?.addEventListener("change", () => {
     const selectedRadio = pkgRadios.find((r) => r.checked) || pkgRadios[0];
@@ -1184,7 +1301,8 @@ function initDirectWebOrder() {
     btn.addEventListener("click", (event) => {
       if (CONFIG.orderMode !== "web") return;
       event.preventDefault();
-      const pkg = btn.getAttribute("data-order-pkg") || null;
+      const rawPkg = btn.getAttribute("data-order-pkg") || null;
+      const pkg = btn.dataset.bundleRedirect === "true" ? "bundling" : rawPkg;
       const design = btn.getAttribute("data-order-design") || null;
       openOrderModal({ pkg, design, mode: "order" });
     });
@@ -1915,6 +2033,16 @@ function initDirectWebOrder() {
       if (pkgVal === "bundling" || pkgVal === "carabiner") {
         const carKey = resolveSkuKey("carabiner", carabinerChoice);
         const carRem = getRemainingStock(carKey);
+        if (pkgVal === "carabiner" && isCarabinerBundleOnly(carKey)) {
+          if (errorBox) {
+            errorBox.textContent = `${getSkuLabel(carKey)} tersisa ${carRem} pcs dan saat ini khusus pembelian Paket Bundling 2-in-1. Silakan pilih Paket Bundling atau varian Carabiner lain.`;
+            errorBox.hidden = false;
+          }
+          renderStockUI();
+          updateFormState();
+          errorBox?.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
         if (carRem < qty) {
           shortages.push(`${getSkuLabel(carKey)} (sisa ${carRem} pcs)`);
         }

@@ -311,10 +311,25 @@ function doPost(e) {
     }
 
     // 2. Validasi stok real-time di dalam lock agar tidak terjadi oversell
+    var CARABINER_BUNDLE_ONLY_THRESHOLD = 3; // Sisa carabiner <= 3 pcs khusus Paket Bundling (selama Lanyard masih ada)
     var qty = Math.max(1, Math.floor(Number(data.quantity) || 1));
     var reqLanKey = resolveSkuKey("lanyard", data.lanyardDesign);
     var reqCarKey = resolveSkuKey("carabiner", data.carabinerDesign);
     var stockNow = calculateLiveStock(ss);
+
+    // Tolak pembelian Carabiner Saja jika sisa varian carabiner tsb <= 3 pcs & stok Lanyard masih ada
+    var totalLanRem = (stockNow.remaining.lanyard_topographic || 0) + (stockNow.remaining.lanyard_heritage || 0);
+    if (!reqLanKey && reqCarKey && totalLanRem > 0 && stockNow.remaining[reqCarKey] > 0 && stockNow.remaining[reqCarKey] <= CARABINER_BUNDLE_ONLY_THRESHOLD) {
+      return ContentService
+        .createTextOutput(JSON.stringify({
+          ok: false,
+          status: "out_of_stock",
+          code: "OUT_OF_STOCK",
+          message: getSkuDisplayName(reqCarKey) + " tersisa " + stockNow.remaining[reqCarKey] + " pcs dan saat ini khusus pembelian Paket Bundling 2-in-1.",
+          stock: stockNow
+        }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
 
     var shortages = [];
     if (reqLanKey && stockNow.remaining[reqLanKey] < qty) {
