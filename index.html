@@ -72,7 +72,7 @@
   </style>
 
   <!-- Stylesheet Kustomisasi Komponen Proyek -->
-  <link rel="stylesheet" href="css/style.css?v=34" />
+  <link rel="stylesheet" href="css/style.css?v=35" />
   <script src="assets/backgrounds/backgrounds.js"></script>
 </head>
 
@@ -225,7 +225,7 @@
           <div class="hero-copy span-6">
             <p class="hero-notice">
               <strong data-po-status-text>Pre-Order Dibuka</strong> · Batas PO: <span data-config="poCloseDate">2
-                Desember 2026</span>
+                Desember 2026</span><span data-batch2-entry hidden> · <strong>PO Batch 2 Dibuka</strong></span>
             </p>
             <h1 id="hero-h" data-ly-letters>
               Gantung ID card-mu dengan
@@ -246,6 +246,9 @@
                   <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
                 </svg>
               </a>
+              <button type="button" class="btn btn--secondary js-open-batch2" data-batch2-entry hidden>
+                Daftar PO Batch 2
+              </button>
               <a class="btn btn--secondary" href="#desain">Lihat Desain</a>
             </div>
 
@@ -788,6 +791,32 @@
               <li><span>Pengambilan langsung saat Acara Market Day (<span data-config="pickupDate">3 Desember 2026</span>)</span></li>
             </ul>
           </article>
+        </div>
+
+        <!-- PO Batch 2: Pendaftaran Tanpa Pembayaran (tampil hanya bila tab Stok: batch2_status = OPEN) -->
+        <div class="card bulk-card batch2-card" id="batch2Promo" data-batch2-entry hidden>
+          <div class="bulk-card__grid">
+            <div class="stack-2">
+              <span class="t-label muted">PO Batch 2 · Daftar Sekarang, Bayar Belakangan</span>
+              <h3>Belum kebagian Batch 1? Daftar PO Batch 2</h3>
+              <p>
+                Isi nama, paket, desain, dan kampus pengambilan. Tidak perlu bayar sekarang: Admin Clipsi akan
+                menghubungi lewat WhatsApp untuk info pembayaran dan jadwal pengambilan.
+              </p>
+              <p class="t-small muted batch2-card__close" data-batch2-close-wrap hidden>
+                Pendaftaran Batch 2 ditutup: <strong data-batch2-close-date></strong>
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn--primary js-open-batch2">
+                Daftar PO Batch 2
+                <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+                  <path class="m-arrow__stem" d="M1 6h8" />
+                  <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Info Pesanan Bulk / Custom untuk HIMA & Panitia Event -->
@@ -1360,6 +1389,9 @@
           <strong>Pre-Order Clipsi Sedang Ditutup</strong>
           <span>Pemesanan baru sementara ditutup oleh Admin. Jika sudah pernah memesan, silakan buka tab <em>Cek Riwayat
               Pesanan</em> di atas.</span>
+          <button type="button" class="order-batch2-link js-open-batch2" data-batch2-entry hidden>
+            PO Batch 2 sudah dibuka. Daftar sekarang tanpa bayar dulu →
+          </button>
         </div>
 
         <!-- Pilihan Paket -->
@@ -1741,6 +1773,219 @@
     </button>
   </div>
 
+  <!-- =====================================================================
+       MODAL PENDAFTARAN PO BATCH 2 (Tanpa Pembayaran — Tercatat di Tab "PO Batch 2")
+       ===================================================================== -->
+  <div class="order-modal batch2-modal" id="batch2Modal" role="dialog" aria-modal="true"
+    aria-labelledby="batch2ModalTitle" hidden>
+    <div class="order-modal__backdrop" data-close-batch2-modal></div>
+    <div class="order-modal__dialog" role="document">
+      <div class="order-modal__header">
+        <div>
+          <span class="t-label muted">PO Batch 2 · Daftar Dulu, Bayar Belakangan · Tanpa Perlu Akun</span>
+          <h3 id="batch2ModalTitle">Formulir PO Batch 2</h3>
+        </div>
+        <button type="button" class="order-modal__close" data-close-batch2-modal
+          aria-label="Tutup formulir PO Batch 2">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- STEP 1: FORM PENDAFTARAN BATCH 2 -->
+      <form class="order-modal__body" id="batch2Form" novalidate>
+        <div class="batch2-info-banner" role="note">
+          <strong>Belum perlu bayar sekarang</strong>
+          <span>Formulir ini hanya mencatat pesanan PO Batch 2. Admin Clipsi akan menghubungi WhatsApp Anda untuk info
+            pembayaran dan jadwal pengambilan<span data-batch2-close-wrap hidden> (pendaftaran ditutup
+              <strong data-batch2-close-date></strong>)</span>.</span>
+        </div>
+
+        <div class="order-po-closed-banner" id="batch2ClosedBanner" role="status" hidden>
+          <strong>Pendaftaran PO Batch 2 Sedang Ditutup</strong>
+          <span>Pendaftaran Batch 2 sementara ditutup oleh Admin. Hubungi Admin Clipsi via WhatsApp untuk info
+            selanjutnya.</span>
+        </div>
+
+        <!-- Pilihan Paket -->
+        <div class="order-field">
+          <label class="order-label">1. Pilih Paket Produk <span class="req">*</span></label>
+          <div class="order-pkg-grid" role="radiogroup" aria-label="Pilihan Paket Produk PO Batch 2">
+            <label class="order-pkg-option is-selected" data-b2-pkg="bundling">
+              <input type="radio" name="b2PackageType" value="bundling" checked />
+              <span class="order-pkg-option__top">
+                <strong>Paket Bundling 2-in-1</strong>
+                <span class="order-pkg-badge">Hemat</span>
+              </span>
+              <span class="order-pkg-option__desc">Lanyard + Carabiner</span>
+              <span class="order-pkg-option__price" data-config="priceBundling">Rp 30.000</span>
+            </label>
+
+            <label class="order-pkg-option" data-b2-pkg="lanyard">
+              <input type="radio" name="b2PackageType" value="lanyard" />
+              <span class="order-pkg-option__top">
+                <strong>Lanyard Saja</strong>
+              </span>
+              <span class="order-pkg-option__desc">Tali Lanyard 2 Sisi</span>
+              <span class="order-pkg-option__price" data-config="priceLanyard">Rp 20.000</span>
+            </label>
+
+            <label class="order-pkg-option" data-b2-pkg="carabiner">
+              <input type="radio" name="b2PackageType" value="carabiner" />
+              <span class="order-pkg-option__top">
+                <strong>Carabiner Saja</strong>
+              </span>
+              <span class="order-pkg-option__desc">Keychain Carabiner</span>
+              <span class="order-pkg-option__price" data-config="priceCarabiner">Rp 15.000</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pilihan Desain -->
+        <div class="order-designs-row" id="b2DesignsRow">
+          <div class="order-field" id="b2FieldLanyard">
+            <label class="order-label" for="b2LanyardDesign">Desain Lanyard <span class="req">*</span></label>
+            <select class="order-select" id="b2LanyardDesign" name="b2LanyardDesign">
+              <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
+              <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
+            </select>
+          </div>
+
+          <div class="order-field" id="b2FieldCarabiner">
+            <label class="order-label" for="b2CarabinerDesign">Desain Carabiner <span class="req">*</span></label>
+            <select class="order-select" id="b2CarabinerDesign" name="b2CarabinerDesign">
+              <option value="#01 Topographic">#01 Topographic (Hitam-Putih)</option>
+              <option value="#02 Heritage">#02 Heritage (Merah-Krem)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Jumlah & Lokasi Pengambilan -->
+        <div class="order-row-2">
+          <div class="order-field">
+            <label class="order-label" for="b2Qty">Jumlah Pesanan (Maks. 5) <span class="req">*</span></label>
+            <div class="order-qty-control">
+              <button type="button" class="order-qty-btn" id="b2QtyMinus" aria-label="Kurangi jumlah">−</button>
+              <input type="number" class="order-input order-qty-input" id="b2Qty" name="b2Qty" value="1" min="1"
+                max="5" required />
+              <button type="button" class="order-qty-btn" id="b2QtyPlus" aria-label="Tambah jumlah">+</button>
+            </div>
+            <span class="order-hint">Batas maksimal 5 item per pendaftaran (lebih dari 5, hubungi Admin
+              Clipsi).</span>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="b2Pickup">Lokasi Pengambilan <span class="req">*</span></label>
+            <select class="order-select" id="b2Pickup" name="b2Pickup" required>
+              <option value="" selected disabled>Pilih kampus pengambilan</option>
+              <option value="Kampus SB">Kampus SB</option>
+              <option value="Kampus B">Kampus B</option>
+              <option value="Kampus C">Kampus C</option>
+            </select>
+            <span class="order-hint">Pengambilan PO Batch 2 hanya di area Kampus SB, Kampus B, atau Kampus C.</span>
+          </div>
+        </div>
+
+        <!-- Data Diri -->
+        <div class="order-row-2">
+          <div class="order-field">
+            <label class="order-label" for="b2Name">Nama Lengkap <span class="req">*</span></label>
+            <input type="text" class="order-input" id="b2Name" name="b2Name" placeholder="Contoh: Budi Santoso"
+              autocomplete="name" maxlength="80" required />
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="b2Phone">Nomor HP / WhatsApp Aktif <span class="req">*</span></label>
+            <input type="tel" class="order-input" id="b2Phone" name="b2Phone" placeholder="Contoh: 081234567890"
+              autocomplete="tel" inputmode="tel" maxlength="20" required />
+            <span class="order-hint">Admin akan menghubungi nomor ini untuk info pembayaran.</span>
+          </div>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="b2Notes">Catatan / Kelas / Prodi (Opsional)</label>
+          <input type="text" class="order-input" id="b2Notes" name="b2Notes"
+            placeholder="Contoh: S1 Sistem Informasi / Angkatan 2024" maxlength="200" />
+        </div>
+
+        <div class="order-form-alert" id="batch2FormError" role="alert" hidden></div>
+
+        <div class="order-modal__footer">
+          <div class="order-total-box">
+            <span class="order-total-label" id="b2TotalLabel">Estimasi Total (1 item)</span>
+            <strong class="order-total-amount" id="b2TotalAmount">Rp 30.000</strong>
+            <span class="order-total-sub">Dibayar nanti setelah dihubungi Admin</span>
+          </div>
+
+          <button type="submit" class="btn btn--primary order-submit-btn" id="batch2SubmitBtn">
+            <span class="js-b2-submit-text">Daftar PO Batch 2</span>
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+              <path class="m-arrow__stem" d="M1 6h8" />
+              <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- STEP 2: KONFIRMASI PENDAFTARAN BATCH 2 -->
+      <div class="order-modal__body order-success-view" id="batch2Success" hidden>
+        <div class="order-success-banner is-verified">
+          <div class="order-success-icon" aria-hidden="true">✓</div>
+          <div class="order-success-banner__text">
+            <div class="order-success-banner__top">
+              <h4>Pendaftaran PO Batch 2 Tercatat!</h4>
+              <span class="order-status-pill is-paid">Status: Terdaftar PO Batch 2</span>
+            </div>
+            <p>
+              Anda <strong>belum perlu membayar</strong>. Admin Clipsi akan menghubungi WhatsApp Anda untuk info
+              pembayaran dan jadwal pengambilan. Simpan kode pendaftaran di bawah ini.
+            </p>
+          </div>
+        </div>
+
+        <div class="order-receipt-card">
+          <div class="order-receipt-head">
+            <div>
+              <span class="t-label muted">Kode Pendaftaran Batch 2</span>
+              <strong class="order-receipt-code" id="b2SummaryId">#CLIPSI-B2-000000</strong>
+            </div>
+            <button type="button" class="order-copy-btn" id="b2CopyIdBtn">Salin Kode</button>
+          </div>
+
+          <dl class="order-receipt-list">
+            <div>
+              <dt>Pemesan</dt>
+              <dd id="b2SummaryName">-</dd>
+            </div>
+            <div>
+              <dt>No. WhatsApp</dt>
+              <dd id="b2SummaryPhone">-</dd>
+            </div>
+            <div>
+              <dt>Paket &amp; Varian</dt>
+              <dd id="b2SummaryItems">-</dd>
+            </div>
+            <div>
+              <dt>Pengambilan</dt>
+              <dd id="b2SummaryPickup">-</dd>
+            </div>
+            <div class="order-receipt-total-row">
+              <dt>Estimasi Total (Bayar Nanti)</dt>
+              <dd id="b2SummaryTotal">-</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="order-modal__footer order-modal__footer--done">
+          <button type="button" class="btn btn--secondary" id="b2AgainBtn">Daftar Lagi</button>
+          <button type="button" class="btn btn--primary" id="b2FinishBtn">Selesai &amp; Kembali ke Web</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Lightbox Zoom Preview Desain Lanyard & Carabiner (#desain) -->
   <div class="design-lightbox" id="designLightbox" role="dialog" aria-modal="true"
     aria-labelledby="designLightboxCaption" hidden>
@@ -1778,9 +2023,12 @@
       <span class="js-stock-cta-label">Pre-Order Sekarang</span>
     </a>
     <a class="btn btn--secondary js-gdrive-form" href="https://forms.gle/ISI_LINK_GOOGLE_FORM_PO" target="_blank"
-      rel="noopener noreferrer">
+      rel="noopener noreferrer" data-batch2-hide-when-open>
       Form Pre-Order
     </a>
+    <button type="button" class="btn btn--secondary js-open-batch2" data-batch2-entry hidden>
+      PO Batch 2
+    </button>
   </nav>
 
   <!-- Taste-Skill Runtime Modules + Script Konfigurasi Proyek -->
@@ -1789,7 +2037,7 @@
   <script type="module" src="assets/layout/layout.js"></script>
   <script type="module" src="assets/diagrams/mount.js"></script>
   <script src="js/qris-dynamic.js?v=23"></script>
-  <script src="js/main.js?v=42"></script>
+  <script src="js/main.js?v=43"></script>
 </body>
 
 </html>
