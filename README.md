@@ -154,6 +154,156 @@ function parsePoOpenFlag(raw) {
   return true;
 }
 
+// PO Batch 2 hanya dibuka bila Admin menulis OPEN secara eksplisit (kosong = tutup)
+function parseBatch2OpenFlag(raw) {
+  var s = String(raw || "").trim().toUpperCase();
+  return /^(OPEN|BUKA|DIBUKA|ON|TRUE|1|YES|AKTIF)$/.test(s);
+}
+
+// ============================================================================
+// PO BATCH 2 — Pendaftaran tanpa pembayaran (data masuk ke tab "PO Batch 2")
+// ============================================================================
+var BATCH2_SHEET_NAME = "PO Batch 2";
+var BATCH2_DEFAULT_STATUS = "Terdaftar PO Batch 2";
+var BATCH2_PICKUP_LOCATIONS = ["Kampus SB", "Kampus B", "Kampus C"];
+var BATCH2_MAX_QTY = 5;
+var BATCH2_HEADERS = [
+  "Waktu Daftar",
+  "Kode Pendaftaran",
+  "Nama Lengkap",
+  "No. WhatsApp",
+  "Paket Produk",
+  "Desain Lanyard",
+  "Desain Carabiner",
+  "Jumlah",
+  "Estimasi Total",
+  "Lokasi Pengambilan",
+  "Catatan",
+  "Status"
+];
+
+// Jalankan fungsi ini SEKALI (pilih "setupBatch2" lalu klik Run) untuk menambahkan PO Batch 2
+// TANPA menghapus isi tab "Stok" yang sudah ada. Aman dijalankan berulang kali.
+function setupBatch2() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stockSheet = ss.getSheetByName("Stok");
+  if (!stockSheet) {
+    throw new Error('Tab "Stok" belum ada. Jalankan setupAdminSheet terlebih dahulu.');
+  }
+
+  var keys = stockSheet.getLastRow() >= 1
+    ? stockSheet.getRange(1, 1, stockSheet.getLastRow(), 1).getValues().map(function (r) {
+        return String(r[0] || "").trim().toLowerCase();
+      })
+    : [];
+
+  if (keys.indexOf("batch2_status") === -1) {
+    stockSheet.appendRow(["batch2_status", "CLOSED", "-", "OPEN = pendaftaran PO Batch 2 (tanpa bayar) dibuka | CLOSED = ditutup"]);
+    keys.push("batch2_status");
+  }
+  if (keys.indexOf("batch2_close_date") === -1) {
+    stockSheet.appendRow(["batch2_close_date", "", "-", "Teks batas pendaftaran PO Batch 2 di website (boleh kosong)"]);
+    keys.push("batch2_close_date");
+  }
+
+  var statusRow = keys.indexOf("batch2_status") + 1;
+  var rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(["OPEN", "CLOSED"], true)
+    .setAllowInvalid(false)
+    .build();
+  stockSheet.getRange(statusRow, 2).setDataValidation(rule);
+
+  getBatch2Sheet(ss);
+}
+
+function getBatch2Sheet(ss) {
+  var sheet = ss.getSheetByName(BATCH2_SHEET_NAME);
+  if (!sheet) {
+    // Selalu taruh di urutan paling akhir agar tab pesanan Batch 1 tetap menjadi tab pertama (dipakai hitung stok)
+    sheet = ss.insertSheet(BATCH2_SHEET_NAME, ss.getNumSheets());
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(BATCH2_HEADERS);
+    sheet.getRange(1, 1, 1, BATCH2_HEADERS.length).setFontWeight("bold").setBackground("#f7f3ec");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function jsonOutput(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function handleBatch2Post(ss, data) {
+  var settings = getAdminConfig(ss).settings;
+  if (!settings.batch2Open) {
+    return jsonOutput({
+      ok: false,
+      status: "closed",
+      code: "BATCH2_CLOSED",
+      batch: 2,
+      message: "Maaf, pendaftaran PO Batch 2 sedang ditutup oleh Admin."
+    });
+  }
+
+  var orderId = String(data.orderId || "").trim();
+  var name = String(data.customerName || "").trim().slice(0, 80);
+  var phone = normalizePhone(data.customerPhone);
+  var pickup = String(data.pickupMethod || "").trim();
+  var qty = Math.floor(Number(data.quantity));
+
+  var problems = [];
+  if (!/^#CLIPSI-B2-[A-Z0-9]{4,12}$/.test(orderId)) problems.push("kode pendaftaran");
+  if (name.length < 2) problems.push("nama");
+  if (!/^08[1-9][0-9]{7,11}$/.test(phone)) problems.push("nomor WhatsApp");
+  if (BATCH2_PICKUP_LOCATIONS.indexOf(pickup) === -1) problems.push("lokasi pengambilan");
+  if (!(qty >= 1 && qty <= BATCH2_MAX_QTY)) problems.push("jumlah (1-" + BATCH2_MAX_QTY + ")");
+  if (problems.length > 0) {
+    return jsonOutput({
+      ok: false,
+      status: "error",
+      code: "INVALID_INPUT",
+      batch: 2,
+      message: "Data pendaftaran tidak valid: " + problems.join(", ") + "."
+    });
+  }
+
+  var sheet = getBatch2Sheet(ss);
+
+  // Cegah baris ganda bila browser mengirim ulang kode pendaftaran yang sama (retry koneksi)
+  if (sheet.getLastRow() >= 2) {
+    var ids = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues();
+    for (var r = 0; r < ids.length; r++) {
+      if (String(ids[r][0] || "").trim() === orderId) {
+        return jsonOutput({ ok: true, status: "success", duplicate: true, batch: 2, orderId: orderId });
+      }
+    }
+  }
+
+  // Awali teks dengan tanda kutip agar isian pengguna yang diawali "=" tidak dieksekusi sebagai rumus
+  function safeText(v) {
+    var s = String(v == null ? "" : v).trim() || "-";
+    return /^[=+\-@]/.test(s) && s !== "-" ? "'" + s : s;
+  }
+
+  sheet.appendRow([
+    safeText(data.timestamp || new Date().toLocaleString("id-ID")),
+    orderId,
+    safeText(name),
+    "'" + phone,
+    safeText(data.packageType),
+    safeText(data.lanyardDesign),
+    safeText(data.carabinerDesign),
+    qty,
+    safeText(data.totalPrice),
+    pickup,
+    safeText(String(data.notes || "").slice(0, 200)),
+    BATCH2_DEFAULT_STATUS
+  ]);
+
+  return jsonOutput({ ok: true, status: "success", batch: 2, orderId: orderId });
+}
+
 // Jalankan fungsi ini SEKALI dari editor Apps Script (pilih "setupAdminSheet" lalu klik Run)
 // untuk otomatis membuat tab "Stok" lengkap dengan dropdown & format rapi!
 function setupAdminSheet() {
@@ -172,7 +322,9 @@ function setupAdminSheet() {
     ["po_status", "OPEN", "-", "OPEN = PO dibuka | CLOSED = tutup semua order di website"],
     ["po_close_date", "'2 Desember 2026", "-", "Teks batas tanggal PO yang tampil di website"],
     ["pickup_date", "'3 Desember 2026", "-", "Tanggal pengambilan produk (Acara Market Day) di website"],
-    ["carabiner_bundle_threshold", 3, "-", "Jika Status = AUTO, carabiner sisa <= angka ini otomatis Khusus Bundling"]
+    ["carabiner_bundle_threshold", 3, "-", "Jika Status = AUTO, carabiner sisa <= angka ini otomatis Khusus Bundling"],
+    ["batch2_status", "CLOSED", "-", "OPEN = pendaftaran PO Batch 2 (tanpa bayar) dibuka | CLOSED = ditutup"],
+    ["batch2_close_date", "", "-", "Teks batas pendaftaran PO Batch 2 di website (boleh kosong)"]
   ];
 
   sheet.clear();
@@ -194,7 +346,11 @@ function setupAdminSheet() {
     .build();
   sheet.getRange(6, 2, 1, 1).setDataValidation(poRule);
 
+  // Dropdown validasi untuk batch2_status (baris 10, kolom B)
+  sheet.getRange(10, 2, 1, 1).setDataValidation(poRule);
+
   sheet.autoResizeColumns(1, 4);
+  getBatch2Sheet(ss);
 }
 
 function getAdminConfig(ss) {
@@ -214,7 +370,9 @@ function getAdminConfig(ss) {
     poOpen: true,
     poCloseDate: "",
     pickupDate: "",
-    carabinerBundleOnlyThreshold: DEFAULT_CARABINER_BUNDLE_THRESHOLD
+    carabinerBundleOnlyThreshold: DEFAULT_CARABINER_BUNDLE_THRESHOLD,
+    batch2Open: false,
+    batch2CloseDate: ""
   };
 
   // Baca tab "Stok" (Kolom A: Kunci, Kolom B: Nilai/Stok Awal, Kolom C: Status AUTO/READY/BUNDLE_ONLY/CLOSED)
@@ -249,6 +407,11 @@ function getAdminConfig(ss) {
         if (!isNaN(thr) && rawVal !== "" && thr >= 0) {
           settings.carabinerBundleOnlyThreshold = Math.floor(thr);
         }
+      } else if (key === "batch2_status") {
+        settings.batch2Open = parseBatch2OpenFlag(rawVal);
+      } else if (key === "batch2_close_date") {
+        var b2Str = String(sDisplay[i][1] || "").trim();
+        if (b2Str) settings.batch2CloseDate = b2Str;
       }
     }
   }
@@ -368,6 +531,13 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = JSON.parse(e.postData.contents);
+
+    // PO Batch 2 (tanpa pembayaran) dicatat di tab terpisah dan TIDAK mengurangi stok Batch 1
+    if (String(data.orderType || "") === "batch2") {
+      return handleBatch2Post(ss, data);
+    }
+
     var sheet = ss.getSheets()[0];
 
     // Buat baris judul kolom otomatis jika sheet masih kosong
@@ -395,7 +565,6 @@ function doPost(e) {
       sheet.getRange(1, 15).setValue("Bukti Pembayaran").setFontWeight("bold").setBackground("#f7f3ec");
     }
 
-    var data = JSON.parse(e.postData.contents);
     var incomingOrderId = String(data.orderId || "").trim();
 
     // 1. Cegah baris duplikat jika koneksi retry mengirim Kode Pesanan yang sama 2x
@@ -609,6 +778,33 @@ function doGet(e) {
     }
   }
 
+  // Sertakan juga pendaftaran PO Batch 2 (tab "PO Batch 2") milik nomor yang sama
+  var b2Sheet = ss.getSheetByName(BATCH2_SHEET_NAME);
+  if (b2Sheet && b2Sheet.getLastRow() >= 2) {
+    var b2Rows = b2Sheet.getDataRange().getValues();
+    for (var j = 1; j < b2Rows.length; j++) {
+      var b2 = b2Rows[j];
+      if (normalizePhone(b2[3]) === phoneQuery) {
+        results.push({
+          batch: 2,
+          orderType: "batch2",
+          timestamp: b2[0],
+          orderId: b2[1],
+          customerName: b2[2],
+          packageType: b2[4],
+          lanyardDesign: b2[5],
+          carabinerDesign: b2[6],
+          quantity: b2[7],
+          totalPrice: b2[8],
+          amountToPayNow: b2[8],
+          paymentScheme: "Bayar menyusul (dihubungi Admin)",
+          pickupMethod: b2[9],
+          orderStatus: b2[11] || BATCH2_DEFAULT_STATUS
+        });
+      }
+    }
+  }
+
   return ContentService
     .createTextOutput(JSON.stringify({ status: "success", orders: results.reverse() }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -628,7 +824,14 @@ function doGet(e) {
      - **`BUNDLE_ONLY`**: paksa khusus Paket Bundling 2-in-1.
      - **`CLOSED`**: tutup / nonaktifkan varian di website tanpa menghapus data stok.
      - **`po_status` (`OPEN` / `CLOSED`)**: buka atau tutup seluruh Pre-Order website secara instan.
-7. **Mengaktifkan Notifikasi Email Gratis di Google Sheets**:
+7. **Mengaktifkan PO Batch 2 (Pendaftaran Tanpa Pembayaran)**:
+   - Setelah kode di atas di-*paste*, **Deploy → Manage deployments → Edit (ikon pensil) → Version: New version → Deploy** (URL Web App tetap sama, tidak perlu ubah `js/main.js`).
+   - Di editor Apps Script, pilih fungsi **`setupBatch2`** lalu klik **Run** sekali. Fungsi ini **tidak menghapus** isi tab `Stok`; hanya menambah baris `batch2_status` & `batch2_close_date` serta membuat tab **`PO Batch 2`** (ditaruh paling akhir).
+   - **Jangan** menjalankan ulang `setupAdminSheet` bila tab `Stok` sudah berisi data, karena fungsi itu mengosongkan tab `Stok`.
+   - Buka pendaftaran: ubah `batch2_status` menjadi **`OPEN`**. Tombol **"Daftar PO Batch 2"** akan muncul di hero, section Paket, dan banner "PO Ditutup" di formulir Batch 1. Ubah ke **`CLOSED`** untuk menutup.
+   - `batch2_close_date` (opsional): teks batas pendaftaran yang tampil di website, misal `'20 Desember 2026`.
+   - Pendaftaran Batch 2 **tidak meminta pembayaran** dan **tidak mengurangi stok Batch 1**. Pengambilan hanya di **Kampus SB, Kampus B, atau Kampus C**. Kolom `Status` di tab `PO Batch 2` bisa diubah Admin (misal `Sudah Dihubungi`, `Lunas`) dan langsung terlihat di menu *Cek Riwayat Pesanan*.
+8. **Mengaktifkan Notifikasi Email Gratis di Google Sheets**:
    - Di Google Sheets, klik menu **Tools (Alat)** → **Notification settings (Setelan notifikasi)** → **Edit notifications** → pilih *Any changes are made* & *Email - right away*.
 
 ### Cara Mengembalikan ke Sistem Lama (Jika Diinginkan)
