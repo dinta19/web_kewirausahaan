@@ -3520,3 +3520,79 @@ a.btn.is-sold-out {
     font-size: 13px;
   }
 }
+
+/* ==========================================================================
+   11. PO BATCH 2 — Pendaftaran Tanpa Pembayaran (#batch2Modal, #batch2Promo)
+   Elemen [data-batch2-entry] hanya tampil bila tab Stok: batch2_status = OPEN
+   ========================================================================== */
+[data-batch2-entry][hidden],
+[data-batch2-close-wrap][hidden],
+[data-batch2-hide-when-open][hidden] {
+  display: none !important;
+}
+
+.batch2-card {
+  border: 1px solid color-mix(in oklab, var(--p-accent) 34%, var(--line-strong));
+  background: color-mix(in oklab, var(--p-accent) 6%, var(--surface));
+}
+
+.batch2-card__close {
+  margin: 0;
+}
+
+.batch2-info-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in oklab, #15803d 8%, #ffffff);
+  border: 1px solid color-mix(in oklab, #15803d 32%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.batch2-info-banner>strong {
+  font-size: 13px;
+  color: #166534;
+}
+
+.batch2-info-banner>span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--p-muted);
+}
+
+.order-batch2-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--p-accent);
+  background: var(--p-accent);
+  color: var(--p-accent-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.order-batch2-link:hover {
+  background: color-mix(in oklab, var(--p-accent) 86%, var(--p-ink));
+}
+
+.order-history-batch-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  background: color-mix(in oklab, var(--p-accent) 12%, #ffffff);
+  color: var(--p-accent);
+}
+
+.order-history-card__note {
+  font-size: 12px;
+  color: var(--p-muted);
+}

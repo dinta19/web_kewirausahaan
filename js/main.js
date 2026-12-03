@@ -96,6 +96,7 @@ const CONFIG = {
 
 document.addEventListener("DOMContentLoaded", () => {
   applySiteConfig();
+  initBatch2Order(); // Dipasang lebih dulu agar menerima event status Admin dari initDirectWebOrder()
   initDirectWebOrder();
   initDesignLightbox();
   initNavbarActiveState();
@@ -553,12 +554,29 @@ function initDirectWebOrder() {
       poOpen: true,
       poCloseDate: "",
       pickupDate: "",
-      carabinerBundleOnlyThreshold: CARABINER_BUNDLE_ONLY_THRESHOLD
+      carabinerBundleOnlyThreshold: CARABINER_BUNDLE_ONLY_THRESHOLD,
+      batch2Open: false,
+      batch2CloseDate: ""
     },
     updatedAt: null,
     lastFetchedAt: 0
   };
   let inFlightStockPromise = null;
+
+  // Bagikan pengaturan Admin (termasuk status PO Batch 2) ke modul lain, misal initBatch2Order()
+  const publishAdminSettings = () => {
+    document.dispatchEvent(
+      new CustomEvent("clipsi:admin-settings", {
+        detail: { ...stockState.settings, isSynced: stockState.isSynced }
+      })
+    );
+  };
+
+  // Batch 2 hanya aktif bila Apps Script terbaru mengirim batch2Open === true secara eksplisit
+  const applyBatch2Settings = (src) => {
+    stockState.settings.batch2Open = Boolean(src && src.batch2Open === true);
+    stockState.settings.batch2CloseDate = String((src && src.batch2CloseDate) || "").trim();
+  };
 
   const formatLivePoCloseDate = (raw) => {
     const str = String(raw || "").trim();
@@ -627,11 +645,13 @@ function initDirectWebOrder() {
         if (typeof parsed.settings.carabinerBundleOnlyThreshold === "number" && !Number.isNaN(parsed.settings.carabinerBundleOnlyThreshold)) {
           stockState.settings.carabinerBundleOnlyThreshold = Math.max(0, Math.floor(parsed.settings.carabinerBundleOnlyThreshold));
         }
+        applyBatch2Settings(parsed.settings);
       }
       stockState.status = "ready";
       stockState.isSynced = true;
       stockState.updatedAt = parsed.updatedAt || null;
       applyLiveAdminSettingsToDom();
+      publishAdminSettings();
       return true;
     } catch {
       return false;
@@ -1203,11 +1223,13 @@ function initDirectWebOrder() {
       } else {
         stockState.settings.carabinerBundleOnlyThreshold = CARABINER_BUNDLE_ONLY_THRESHOLD;
       }
+      applyBatch2Settings(payload.settings);
     } else {
       stockState.settings.poOpen = true;
       stockState.settings.poCloseDate = "";
       stockState.settings.pickupDate = "";
       stockState.settings.carabinerBundleOnlyThreshold = CARABINER_BUNDLE_ONLY_THRESHOLD;
+      applyBatch2Settings(null);
     }
 
     stockState.status = "ready";
@@ -1216,6 +1238,7 @@ function initDirectWebOrder() {
     stockState.lastFetchedAt = Date.now();
     applyLiveAdminSettingsToDom();
     saveCachedStock();
+    publishAdminSettings();
 
     renderStockUI();
     updateFormState();
@@ -1984,12 +2007,18 @@ function initDirectWebOrder() {
     return cleaned;
   };
 
+  // Pendaftaran PO Batch 2 tidak punya alur bukti bayar, jadi statusnya tidak boleh diubah ke label Batch 1
+  const statusLabelFor = (item) =>
+    isBatch2Order(item)
+      ? String(item?.orderStatus || "").trim() || BATCH2_DEFAULT_STATUS
+      : formatOrderStatusLabel(item?.orderStatus);
+
   const renderHistoryCards = (orders, queriedPhone) => {
     if (!historyResultsList) return;
     if (!orders.length) {
       historyResultsList.innerHTML = `
         <div class="order-history-empty">
-          Belum ditemukan riwayat pesanan untuk nomor WhatsApp <strong>${queriedPhone}</strong>.<br />
+          Belum ditemukan riwayat pesanan untuk nomor WhatsApp <strong>${escapeHtml(queriedPhone)}</strong>.<br />
           Pastikan nomor yang dimasukkan sama dengan nomor saat memesan.
         </div>
       `;
@@ -1998,14 +2027,56 @@ function initDirectWebOrder() {
 
     historyResultsList.innerHTML = orders
       .map((item, idx) => {
-        const statusStr = formatOrderStatusLabel(item.orderStatus);
-        const isPendingPayment = /menunggu pembayaran/i.test(statusStr);
+        const isBatch2 = isBatch2Order(item);
+        const statusStr = isBatch2
+          ? String(item.orderStatus || "").trim() || BATCH2_DEFAULT_STATUS
+          : formatOrderStatusLabel(item.orderStatus);
+        const isPendingPayment = !isBatch2 && /menunggu pembayaran/i.test(statusStr);
         const isDoneStatus = !isPendingPayment && /diterima|lunas|selesai|siap|sudah|terkirim/i.test(statusStr);
         const pillClass = isDoneStatus ? "order-status-pill is-paid" : "order-status-pill";
         const itemDesc =
           item.itemSummary ||
           `${item.quantity || 1}x ${item.packageType || "Paket Clipsi"} (Lanyard: ${item.lanyardDesign || "-"}, Carabiner: ${item.carabinerDesign || "-"})`;
         const totalText = item.paymentDisplay || item.amountToPayNow || item.totalPrice || "-";
+
+        if (isBatch2) {
+          return `
+          <article class="order-history-card">
+            <div class="order-history-card__head">
+              <div>
+                <strong class="order-history-card__code">${escapeHtml(item.orderId || "#CLIPSI-B2")}</strong>
+                <span class="order-history-batch-tag">PO Batch 2</span>
+                <span class="order-history-card__date">${escapeHtml(item.timestamp || "-")}</span>
+              </div>
+              <span class="${pillClass}">${escapeHtml(statusStr)}</span>
+            </div>
+
+            <dl class="order-receipt-list">
+              <div>
+                <dt>Nama Pemesan</dt>
+                <dd>${escapeHtml(item.customerName || "-")}</dd>
+              </div>
+              <div>
+                <dt>Pesanan</dt>
+                <dd>${escapeHtml(itemDesc)}</dd>
+              </div>
+              <div>
+                <dt>Pembayaran</dt>
+                <dd>Menyusul (Admin akan menghubungi via WhatsApp)</dd>
+              </div>
+              <div>
+                <dt>Pengambilan</dt>
+                <dd>${escapeHtml(item.pickupMethod || "-")}</dd>
+              </div>
+            </dl>
+
+            <div class="order-history-card__foot">
+              <span class="order-history-card__total">Estimasi: ${escapeHtml(totalText)}</span>
+              <span class="order-history-card__note">Belum perlu bayar</span>
+            </div>
+          </article>
+        `;
+        }
 
         const actionBtnHtml = isPendingPayment
           ? `
@@ -2027,33 +2098,33 @@ function initDirectWebOrder() {
           <article class="order-history-card">
             <div class="order-history-card__head">
               <div>
-                <strong class="order-history-card__code">${item.orderId || "#CLIPSI"}</strong>
-                <span class="order-history-card__date">${item.timestamp || "-"}</span>
+                <strong class="order-history-card__code">${escapeHtml(item.orderId || "#CLIPSI")}</strong>
+                <span class="order-history-card__date">${escapeHtml(item.timestamp || "-")}</span>
               </div>
-              <span class="${pillClass}">${statusStr}</span>
+              <span class="${pillClass}">${escapeHtml(statusStr)}</span>
             </div>
 
             <dl class="order-receipt-list">
               <div>
                 <dt>Nama Pemesan</dt>
-                <dd>${item.customerName || "-"}</dd>
+                <dd>${escapeHtml(item.customerName || "-")}</dd>
               </div>
               <div>
                 <dt>Pesanan</dt>
-                <dd>${itemDesc}</dd>
+                <dd>${escapeHtml(itemDesc)}</dd>
               </div>
               <div>
                 <dt>Skema Bayar</dt>
-                <dd>${item.paymentScheme || "-"}</dd>
+                <dd>${escapeHtml(item.paymentScheme || "-")}</dd>
               </div>
               <div>
                 <dt>Pengambilan</dt>
-                <dd>${item.pickupMethod || "-"}</dd>
+                <dd>${escapeHtml(item.pickupMethod || "-")}</dd>
               </div>
             </dl>
 
             <div class="order-history-card__foot">
-              <span class="order-history-card__total">Nominal: ${totalText}</span>
+              <span class="order-history-card__total">Nominal: ${escapeHtml(totalText)}</span>
               ${actionBtnHtml}
             </div>
           </article>
@@ -2137,7 +2208,7 @@ function initDirectWebOrder() {
             remoteMatches = data.orders.map((r) => ({
               ...r,
               customerPhone: normPhone,
-              orderStatus: formatOrderStatusLabel(r.orderStatus)
+              orderStatus: statusLabelFor(r)
             }));
           }
         }
@@ -2153,7 +2224,7 @@ function initDirectWebOrder() {
     localMatches.forEach((loc) => {
       const normalizedLoc = {
         ...loc,
-        orderStatus: formatOrderStatusLabel(loc.orderStatus)
+        orderStatus: statusLabelFor(loc)
       };
       if (normalizedLoc.orderId) mergedMap.set(String(normalizedLoc.orderId).trim(), normalizedLoc);
     });
@@ -2164,7 +2235,7 @@ function initDirectWebOrder() {
       mergedMap.set(key, {
         ...(existingLoc || {}),
         ...rem,
-        orderStatus: formatOrderStatusLabel(rem.orderStatus),
+        orderStatus: statusLabelFor(rem),
         proofDataUrl: existingLoc?.proofDataUrl || "",
         proofFileName: existingLoc?.proofFileName || "Tercatat di Sistem",
         paymentSender: existingLoc?.paymentSender || "Tercatat di Sistem"
@@ -2181,7 +2252,7 @@ function initDirectWebOrder() {
           }
           return {
             ...item,
-            orderStatus: formatOrderStatusLabel(item.orderStatus)
+            orderStatus: statusLabelFor(item)
           };
         });
         localStorage.setItem("clipsi_orders_history", JSON.stringify(updatedAll.slice(0, 15)));
@@ -2433,6 +2504,15 @@ function initDirectWebOrder() {
     if (pendingOrderToast) pendingOrderToast.hidden = true;
   });
 
+  // Akses ringan untuk modul PO Batch 2: refresh pengaturan Admin & tutup modal Batch 1 dengan aman
+  window.ClipsiAdminSync = {
+    refresh: (opts = {}) => fetchLiveStock(opts),
+    getSettings: () => ({ ...stockState.settings, isSynced: stockState.isSynced }),
+    closeOrderModal: () => {
+      if (!modal.hidden) closeOrderModal();
+    }
+  };
+
   loadCachedStock();
   renderStockUI();
   updateFormState();
@@ -2461,6 +2541,469 @@ function initDirectWebOrder() {
       updatePendingReminders();
     }
   }
+}
+
+/* ============================================================================
+   PO BATCH 2 — PENDAFTARAN TANPA PEMBAYARAN
+   - Berjalan berdampingan dengan PO Batch 1 (modal & data terpisah).
+   - Dibuka/ditutup Admin lewat tab "Stok" (batch2_status = OPEN / CLOSED).
+   - Data masuk ke tab "PO Batch 2" di Google Sheets (tidak mengurangi stok Batch 1).
+   ============================================================================ */
+const BATCH2_DEFAULT_STATUS = "Terdaftar PO Batch 2";
+const BATCH2_ID_PREFIX = "#CLIPSI-B2-";
+
+function escapeHtml(value) {
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => map[ch]);
+}
+
+function isBatch2Order(item) {
+  if (!item) return false;
+  return (
+    Number(item.batch) === 2 ||
+    item.orderType === "batch2" ||
+    String(item.orderId || "").toUpperCase().startsWith(BATCH2_ID_PREFIX)
+  );
+}
+
+/**
+ * 1b. Modal Pendaftaran PO Batch 2 (#batch2Modal)
+ * Tombol pembuka ([data-batch2-entry]) hanya tampil bila Apps Script melaporkan batch2Open === true.
+ */
+function initBatch2Order() {
+  if (CONFIG.orderMode !== "web") return;
+
+  const modal = document.getElementById("batch2Modal");
+  const form = document.getElementById("batch2Form");
+  const successView = document.getElementById("batch2Success");
+  if (!modal || !form || !successView) return;
+
+  const MAX_QTY = Number(CONFIG.maxOrderQty) || 5;
+  const HISTORY_ORDERS_KEY = "clipsi_orders_history";
+
+  const pkgRadios = Array.from(form.querySelectorAll('input[name="b2PackageType"]'));
+  const pkgOptions = Array.from(form.querySelectorAll(".order-pkg-option"));
+  const designsRow = document.getElementById("b2DesignsRow");
+  const fieldLanyard = document.getElementById("b2FieldLanyard");
+  const fieldCarabiner = document.getElementById("b2FieldCarabiner");
+  const selectLanyard = document.getElementById("b2LanyardDesign");
+  const selectCarabiner = document.getElementById("b2CarabinerDesign");
+  const qtyInput = document.getElementById("b2Qty");
+  const qtyMinus = document.getElementById("b2QtyMinus");
+  const qtyPlus = document.getElementById("b2QtyPlus");
+  const pickupSelect = document.getElementById("b2Pickup");
+  const nameInput = document.getElementById("b2Name");
+  const phoneInput = document.getElementById("b2Phone");
+  const notesInput = document.getElementById("b2Notes");
+  const errorBox = document.getElementById("batch2FormError");
+  const closedBanner = document.getElementById("batch2ClosedBanner");
+  const totalLabel = document.getElementById("b2TotalLabel");
+  const totalAmount = document.getElementById("b2TotalAmount");
+  const submitBtn = document.getElementById("batch2SubmitBtn");
+  const submitText = submitBtn?.querySelector(".js-b2-submit-text");
+
+  const summaryId = document.getElementById("b2SummaryId");
+  const summaryName = document.getElementById("b2SummaryName");
+  const summaryPhone = document.getElementById("b2SummaryPhone");
+  const summaryItems = document.getElementById("b2SummaryItems");
+  const summaryPickup = document.getElementById("b2SummaryPickup");
+  const summaryTotal = document.getElementById("b2SummaryTotal");
+  const copyIdBtn = document.getElementById("b2CopyIdBtn");
+  const againBtn = document.getElementById("b2AgainBtn");
+  const finishBtn = document.getElementById("b2FinishBtn");
+
+  const state = { open: false, closeDate: "", submitting: false };
+
+  const parseRupiah = (str) => Number(String(str || "").replace(/[^0-9]/g, "")) || 0;
+  const formatRupiah = (num) => "Rp " + Math.round(num).toLocaleString("id-ID");
+
+  const getPackageMeta = (pkgValue) => {
+    if (pkgValue === "lanyard") {
+      return { label: "Lanyard Saja", unitPrice: parseRupiah(CONFIG.prices.lanyardOnly) || 20000 };
+    }
+    if (pkgValue === "carabiner") {
+      return { label: "Carabiner Saja", unitPrice: parseRupiah(CONFIG.prices.carabinerOnly) || 15000 };
+    }
+    return {
+      label: "Paket Bundling 2-in-1 (Lanyard + Carabiner)",
+      unitPrice: parseRupiah(CONFIG.prices.bundling) || 30000
+    };
+  };
+
+  const getAllowedPickups = () =>
+    Array.from(pickupSelect?.options || [])
+      .map((o) => o.value)
+      .filter(Boolean);
+
+  // Tanggal dari sel Google Sheets kadang terbaca sebagai objek Date: tampilkan sebagai "5 Desember 2026"
+  const formatSheetDate = (raw) => {
+    const str = String(raw || "").trim();
+    if (!str) return "";
+    if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d{4}/i.test(str) || /^\d{4}-\d{2}-\d{2}T/.test(str)) {
+      const dt = new Date(str.replace(/\s*\([^)]*\)\s*$/, "").trim());
+      if (!Number.isNaN(dt.getTime())) {
+        return dt.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+      }
+    }
+    return str;
+  };
+
+  const makeBatch2Id = () => {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 karakter tanpa 0/O/1/I agar mudah dibaca
+    const bytes = new Uint8Array(6);
+    if (window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return BATCH2_ID_PREFIX + Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  };
+
+  const showError = (message, focusEl = null) => {
+    if (errorBox) {
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+      errorBox.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }
+    focusEl?.focus();
+  };
+
+  const hideError = () => {
+    if (errorBox) errorBox.hidden = true;
+  };
+
+  const getSelectedPkg = () => (pkgRadios.find((r) => r.checked) || pkgRadios[0])?.value || "bundling";
+
+  const clampQty = (raw) => Math.max(1, Math.min(MAX_QTY, Math.floor(Number(raw) || 1)));
+
+  const updateFormState = () => {
+    const pkg = getSelectedPkg();
+    pkgOptions.forEach((labelEl) => {
+      labelEl.classList.toggle("is-selected", Boolean(labelEl.querySelector("input")?.checked));
+    });
+
+    const showLanyard = pkg === "bundling" || pkg === "lanyard";
+    const showCarabiner = pkg === "bundling" || pkg === "carabiner";
+    if (fieldLanyard) fieldLanyard.hidden = !showLanyard;
+    if (fieldCarabiner) fieldCarabiner.hidden = !showCarabiner;
+    designsRow?.classList.toggle("is-single-design", !(showLanyard && showCarabiner));
+
+    const qty = clampQty(qtyInput?.value);
+    if (qtyInput && String(qtyInput.value) !== "" && Number(qtyInput.value) !== qty) {
+      qtyInput.value = String(qty);
+    }
+    if (qtyMinus) qtyMinus.disabled = qty <= 1;
+    if (qtyPlus) qtyPlus.disabled = qty >= MAX_QTY;
+
+    const { unitPrice } = getPackageMeta(pkg);
+    if (totalLabel) totalLabel.textContent = `Estimasi Total (${qty} item)`;
+    if (totalAmount) totalAmount.textContent = formatRupiah(unitPrice * qty);
+
+    if (closedBanner) closedBanner.hidden = state.open;
+    if (submitBtn) submitBtn.disabled = !state.open || state.submitting;
+    if (submitText) {
+      submitText.textContent = state.submitting
+        ? "Mengirim pendaftaran..."
+        : state.open
+          ? "Daftar PO Batch 2"
+          : "Pendaftaran Ditutup";
+    }
+  };
+
+  const applySettings = (settings) => {
+    state.open = Boolean(settings && settings.isSynced !== false && settings.batch2Open === true);
+    state.closeDate = formatSheetDate(settings?.batch2CloseDate);
+
+    document.querySelectorAll("[data-batch2-entry]").forEach((el) => {
+      el.hidden = !state.open;
+    });
+    document.querySelectorAll("[data-batch2-hide-when-open]").forEach((el) => {
+      el.hidden = state.open;
+    });
+    document.querySelectorAll("[data-batch2-close-date]").forEach((el) => {
+      el.textContent = state.closeDate;
+    });
+    document.querySelectorAll("[data-batch2-close-wrap]").forEach((el) => {
+      el.hidden = !state.closeDate;
+    });
+    updateFormState();
+  };
+
+  const resetToForm = () => {
+    form.reset();
+    if (qtyInput) qtyInput.value = "1";
+    hideError();
+    successView.hidden = true;
+    form.hidden = false;
+    form.scrollTop = 0;
+    updateFormState();
+  };
+
+  const openModal = () => {
+    window.ClipsiAdminSync?.closeOrderModal?.();
+    if (!successView.hidden) resetToForm();
+    hideError();
+    updateFormState();
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    window.ClipsiAdminSync?.refresh?.({ force: false });
+    // Fokus ke Nama hanya bila pengguna belum mulai mengisi kolom lain (hindari "mencuri" fokus)
+    setTimeout(() => {
+      if (!modal.hidden && !form.contains(document.activeElement)) nameInput?.focus();
+    }, 80);
+  };
+
+  const closeModal = () => {
+    if (state.submitting) return; // Jangan tutup saat data masih dikirim agar status tidak membingungkan
+    modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    if (!successView.hidden) resetToForm();
+  };
+
+  const saveToLocalHistory = (record) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HISTORY_ORDERS_KEY) || "[]");
+      const list = Array.isArray(saved) ? saved.filter((o) => o && o.orderId !== record.orderId) : [];
+      list.unshift(record);
+      localStorage.setItem(HISTORY_ORDERS_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch {
+      // Abaikan bila mode private memblokir localStorage
+    }
+  };
+
+  const showSuccess = (record) => {
+    if (summaryId) summaryId.textContent = record.orderId;
+    if (summaryName) summaryName.textContent = record.customerName;
+    if (summaryPhone) summaryPhone.textContent = record.customerPhone;
+    if (summaryItems) summaryItems.textContent = record.itemSummary;
+    if (summaryPickup) summaryPickup.textContent = record.pickupMethod;
+    if (summaryTotal) summaryTotal.textContent = record.totalPrice;
+    form.hidden = true;
+    successView.hidden = false;
+    successView.scrollTop = 0;
+  };
+
+  // Kirim ke Google Apps Script. Kode pendaftaran yang sama dipakai ulang saat retry (server menolak duplikat).
+  const sendToSheet = async (payload) => {
+    const webhookUrl = String(CONFIG.googleSheetWebhookUrl || "").trim();
+    const isConfigured =
+      webhookUrl.startsWith("https://script.google.com/") && !webhookUrl.includes("ISI_URL_APPS_SCRIPT");
+    if (!isConfigured) {
+      return { ok: false, message: "Sistem pendaftaran belum terhubung ke server. Silakan hubungi Admin Clipsi." };
+    }
+
+    const MAX_ATTEMPTS = 3;
+    const RETRY_DELAYS_MS = [2000, 3000];
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (attempt > 1 && submitText) {
+        submitText.textContent = `Server sibuk, mencoba ulang (${attempt}/${MAX_ATTEMPTS})...`;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+          redirect: "follow",
+          cache: "no-store",
+          signal: controller.signal
+        });
+        if (res.ok) {
+          let json = null;
+          try {
+            json = JSON.parse(await res.text());
+          } catch {
+            json = null;
+          }
+          if (json && json.ok === true && Number(json.batch) === 2) {
+            return { ok: true };
+          }
+          if (json && (json.code === "BATCH2_CLOSED" || json.code === "INVALID_INPUT")) {
+            return { ok: false, code: json.code, message: json.message || "" };
+          }
+          if (json && json.ok === true) {
+            // Apps Script lama (belum mendukung Batch 2) — jangan dianggap berhasil
+            return {
+              ok: false,
+              message: "Server belum mendukung PO Batch 2. Silakan hubungi Admin Clipsi via WhatsApp."
+            };
+          }
+        }
+      } catch (err) {
+        console.warn(`Percobaan kirim pendaftaran Batch 2 ke-${attempt} gagal:`, err);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (attempt < MAX_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt - 1] || 3000));
+      }
+    }
+    return {
+      ok: false,
+      message: "Server sedang sibuk. Silakan klik Daftar PO Batch 2 lagi dalam beberapa detik."
+    };
+  };
+
+  let pendingOrderId = "";
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (state.submitting) return;
+    hideError();
+
+    if (!state.open) {
+      showError("Maaf, pendaftaran PO Batch 2 sedang ditutup oleh Admin.");
+      updateFormState();
+      return;
+    }
+
+    const customerName = String(nameInput?.value || "").trim().replace(/\s+/g, " ");
+    const digitsOnly = String(phoneInput?.value || "").replace(/[^0-9]/g, "");
+    const normalizedPhone = digitsOnly.startsWith("628") ? "0" + digitsOnly.slice(2) : digitsOnly;
+    const pickup = String(pickupSelect?.value || "");
+    const rawQty = Number(qtyInput?.value);
+
+    if (customerName.length < 2) {
+      showError("Mohon isi Nama Lengkap Anda terlebih dahulu.", nameInput);
+      return;
+    }
+    if (!/^08[1-9][0-9]{7,11}$/.test(normalizedPhone)) {
+      showError(
+        "Mohon masukkan Nomor WhatsApp Indonesia yang valid diawali 08 atau 628 (10–14 digit, contoh: 081234567890).",
+        phoneInput
+      );
+      return;
+    }
+    if (!pickup || !getAllowedPickups().includes(pickup)) {
+      showError("Mohon pilih lokasi pengambilan: Kampus SB, Kampus B, atau Kampus C.", pickupSelect);
+      return;
+    }
+    if (!Number.isFinite(rawQty) || rawQty < 1 || rawQty > MAX_QTY || Math.floor(rawQty) !== rawQty) {
+      if (qtyInput) qtyInput.value = String(clampQty(rawQty));
+      updateFormState();
+      showError(
+        `Jumlah pesanan 1–${MAX_QTY} item per pendaftaran. Untuk lebih dari ${MAX_QTY} item, silakan hubungi Admin Clipsi.`,
+        qtyInput
+      );
+      return;
+    }
+
+    const pkg = getSelectedPkg();
+    const { label: packageLabel, unitPrice } = getPackageMeta(pkg);
+    const lanyardChoice = pkg === "bundling" || pkg === "lanyard" ? String(selectLanyard?.value || "#01 Topographic") : "-";
+    const carabinerChoice =
+      pkg === "bundling" || pkg === "carabiner" ? String(selectCarabiner?.value || "#01 Topographic") : "-";
+
+    let itemSummary = `${rawQty}x ${packageLabel}`;
+    if (pkg === "bundling") {
+      itemSummary += ` (Lanyard: ${lanyardChoice}, Carabiner: ${carabinerChoice})`;
+    } else if (pkg === "lanyard") {
+      itemSummary += ` (${lanyardChoice})`;
+    } else {
+      itemSummary += ` (${carabinerChoice})`;
+    }
+
+    // Pakai ulang kode yang sama bila pengiriman sebelumnya gagal di tengah jalan (mencegah baris ganda di Sheets)
+    if (!pendingOrderId) pendingOrderId = makeBatch2Id();
+
+    const record = {
+      orderType: "batch2",
+      batch: 2,
+      timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+      orderId: pendingOrderId,
+      customerName,
+      customerPhone: normalizedPhone,
+      packageType: packageLabel,
+      lanyardDesign: lanyardChoice,
+      carabinerDesign: carabinerChoice,
+      itemSummary,
+      quantity: rawQty,
+      totalPrice: formatRupiah(unitPrice * rawQty),
+      amountToPayNow: formatRupiah(unitPrice * rawQty),
+      paymentScheme: "Bayar menyusul (dihubungi Admin)",
+      pickupMethod: pickup,
+      notes: String(notesInput?.value || "").trim() || "-",
+      orderStatus: BATCH2_DEFAULT_STATUS,
+      savedAt: Date.now()
+    };
+
+    state.submitting = true;
+    updateFormState();
+    const result = await sendToSheet(record);
+    state.submitting = false;
+
+    if (!result.ok) {
+      if (result.code === "BATCH2_CLOSED") {
+        applySettings({ isSynced: true, batch2Open: false, batch2CloseDate: state.closeDate });
+        window.ClipsiAdminSync?.refresh?.({ force: true });
+      }
+      updateFormState();
+      showError(result.message || "Pendaftaran gagal dikirim. Silakan coba lagi.");
+      return;
+    }
+
+    pendingOrderId = "";
+    saveToLocalHistory(record);
+    updateFormState();
+    showSuccess(record);
+  });
+
+  // Ubah isian form mana pun → kode pendaftaran baru (agar data berbeda tidak dianggap duplikat oleh server)
+  form.addEventListener("input", () => {
+    if (!state.submitting) pendingOrderId = "";
+  });
+  form.addEventListener("change", () => {
+    if (!state.submitting) pendingOrderId = "";
+  });
+
+  pkgRadios.forEach((radio) => radio.addEventListener("change", updateFormState));
+  qtyInput?.addEventListener("input", updateFormState);
+  qtyInput?.addEventListener("change", () => {
+    if (qtyInput) qtyInput.value = String(clampQty(qtyInput.value));
+    updateFormState();
+  });
+  qtyMinus?.addEventListener("click", () => {
+    if (qtyInput) qtyInput.value = String(clampQty(Number(qtyInput.value) - 1));
+    pendingOrderId = "";
+    updateFormState();
+  });
+  qtyPlus?.addEventListener("click", () => {
+    if (qtyInput) qtyInput.value = String(clampQty(Number(qtyInput.value) + 1));
+    pendingOrderId = "";
+    updateFormState();
+  });
+
+  copyIdBtn?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(summaryId?.textContent || "").catch(() => { });
+    const prev = copyIdBtn.textContent;
+    copyIdBtn.textContent = "Kode Tersalin ✓";
+    setTimeout(() => {
+      copyIdBtn.textContent = prev;
+    }, 1600);
+  });
+
+  againBtn?.addEventListener("click", resetToForm);
+  finishBtn?.addEventListener("click", closeModal);
+
+  document.querySelectorAll(".js-open-batch2").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      openModal();
+    });
+  });
+
+  modal.querySelectorAll("[data-close-batch2-modal]").forEach((el) => {
+    el.addEventListener("click", closeModal);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  // Terima status Batch 2 dari sinkronisasi tab "Stok" (lihat publishAdminSettings di initDirectWebOrder)
+  document.addEventListener("clipsi:admin-settings", (event) => applySettings(event.detail));
+  applySettings(null);
 }
 
 /**
